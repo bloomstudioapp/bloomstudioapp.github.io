@@ -83,8 +83,6 @@ function authView() {
   const isReg = mode === 'register';
   const isRec = mode === 'recovery';
   const supa = Backend.mode === 'supabase';
-  let host = '';
-  try { host = supa && Backend.cfg && Backend.cfg.url ? Backend.cfg.url.replace(/^https?:\/\//, '') : ''; } catch (e) { host = ''; }
 
   const title = isRec ? 'Новый пароль' : isReg ? 'Создать аккаунт' : 'Вход в Bloom Studio';
   const lead = isRec ? 'Придумайте новый пароль для своего аккаунта.' : isReg ? 'Несколько шагов — и у вас есть страница автора.' : 'Рады видеть вас снова.';
@@ -111,8 +109,7 @@ function authView() {
 
   let extra = '<button class="btn ghost block" type="button" data-action="browse-guest">Смотреть ленту без входа</button>';
   if (supa) {
-    extra += '<div class="auth-demo">' + icon('sparkle') + '<span>Подключено к Supabase' + (host ? ': <code>' + esc(host) + '</code>' : '') + '. Аккаунт, работы, заказы и сообщения хранятся в облаке и синхронизируются между устройствами.</span></div>' +
-      '<p class="auth-alt"><button class="link" type="button" data-action="use-demo">Открыть демо-режим без сервера</button></p>';
+    extra += '<p class="auth-alt"><button class="link" type="button" data-action="use-demo">Открыть демо-режим без сервера</button></p>';
   } else {
     extra += '<button class="btn ghost block" type="button" data-action="demo-login">Продолжить как Мира (демо-доступ)</button>' +
       '<div class="auth-demo">' + icon('sparkle') + '<span>Демо-режим: аккаунт и данные хранятся только в этом браузере. Демо-доступ: <code>demo@bloom.studio</code> · <code>bloom123</code>.</span></div>' +
