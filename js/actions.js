@@ -3,9 +3,9 @@
 
 state = (Backend.mode === 'demo') ? loadState() : emptyState();
 
-const PROFILE_TABS = ['posts', 'portfolio', 'shop', 'reviews', 'awards', 'saved', 'stats'];
-const EXPLORE_TABS = ['works', 'authors', 'shop'];
-const SHOP_TABS = ['products', 'services', 'orders'];
+const PROFILE_TABS = ['posts', 'portfolio', 'shop', 'reviews', 'awards', 'passports', 'whispers', 'gifts', 'saved', 'stats'];
+const EXPLORE_TABS = ['works', 'authors', 'shop', 'themes'];
+const SHOP_TABS = ['products', 'services', 'wishes', 'pools', 'barter', 'auctions', 'orders'];
 const GUEST_VIEWS = ['home', 'explore', 'shop', 'profile', 'help'];
 const VIEW_TITLES = { home: 'Лента', explore: 'Обзор', create: 'Создать', shop: 'Магазин', messages: 'Сообщения', profile: 'Профиль', notifications: 'Уведомления', settings: 'Настройки', help: 'Помощь' };
 
@@ -133,6 +133,7 @@ function render(opts) {
   opts = opts || {};
   const app = $('#app');
   if (!app) return;
+  if (typeof ensureExtrasData === 'function') ensureExtrasData();
   if (ui.view === 'auth') {
     app.innerHTML = authView();
     document.body.classList.add('auth-mode');
@@ -181,6 +182,7 @@ function render(opts) {
     }
   }
   if (typeof syncStoryTimer === 'function') syncStoryTimer();
+  if (typeof tickCountdowns === 'function') tickCountdowns();
   if (typeof refreshNetStatus === 'function') refreshNetStatus();
   if (opts.top) {
     const v = $('#view');
@@ -220,6 +222,7 @@ function renderModal() {
   else if (m.type === 'edit-product') html = editProductModalHTML(m.id);
   else if (m.type === 'edit-service') html = editServiceModalHTML(m.id);
   else if (m.type === 'edit-work') html = editWorkModalHTML(m.id);
+  if (!html && typeof extraModalHTML === 'function') html = extraModalHTML(m);
 
   if (!html) { root.innerHTML = ''; document.body.style.overflow = ''; root._open = false; return; }
   const wasOpen = !!root._open;
@@ -315,12 +318,15 @@ async function publishFromForm(kind, form) {
   if (kind === 'post') {
     const text = val('#f-post-text');
     if (!text && !ui.pending.length) { toast('Добавьте описание или хотя бы одно фото.'); const el = $('#f-post-text'); if (el) el.focus(); return; }
+    const baEl = document.getElementById('f-post-ba'), thEl = document.getElementById('f-post-theme');
     data = {
       text: text,
       images: ui.pending.slice(),
       category: val('#f-post-cat') || 'Иллюстрация',
       tags: val('#f-post-tags').split(',').map(t => t.replace(/^#/, '').trim()).filter(Boolean).slice(0, 8),
-      visibility: val('#f-post-vis') || 'all'
+      visibility: val('#f-post-vis') || 'all',
+      beforeAfter: !!(baEl && baEl.checked && ui.pending.length >= 2),
+      themeKey: (thEl && thEl.checked && typeof currentTheme === 'function') ? currentTheme().key : null
     };
     doneText = 'Публикация вышла в ленту.'; target = 'home';
   } else if (kind === 'story') {
@@ -332,14 +338,16 @@ async function publishFromForm(kind, form) {
     if (!title) { toast('Укажите название товара.'); $('#f-prod-title').focus(); return; }
     if (!price || price < 1) { toast('Укажите цену больше нуля.'); $('#f-prod-price').focus(); return; }
     if (!ui.pending.length) { toast('Добавьте фото товара.'); return; }
-    data = { title: title, price: price, category: val('#f-prod-cat') || 'Handmade', desc: desc, image: ui.pending[0] };
+    const secEl = document.getElementById('f-prod-secret');
+    data = { title: title, price: price, category: val('#f-prod-cat') || 'Handmade', desc: desc, image: ui.pending[0], secret: !!(secEl && secEl.checked) };
     doneText = 'Товар выставлен в магазине.'; target = 'profile';
   } else if (kind === 'service') {
     const title = val('#f-serv-title'), desc = val('#f-serv-desc'), from = parseInt(val('#f-serv-from'), 10), to = parseInt(val('#f-serv-to'), 10), term = val('#f-serv-term') || 'По договорённости';
     if (!title) { toast('Укажите название услуги.'); $('#f-serv-title').focus(); return; }
     if (!from || from < 1) { toast('Укажите цену «от» больше нуля.'); $('#f-serv-from').focus(); return; }
     if (to && to < from) { toast('Цена «до» не может быть меньше цены «от».'); $('#f-serv-to').focus(); return; }
-    data = { title: title, desc: desc, priceFrom: from, priceTo: to || null, term: term, examples: ui.pending.slice(0, 3) };
+    const secEl2 = document.getElementById('f-serv-secret');
+    data = { title: title, desc: desc, priceFrom: from, priceTo: to || null, term: term, examples: ui.pending.slice(0, 3), secret: !!(secEl2 && secEl2.checked) };
     doneText = 'Услуга опубликована.'; target = 'profile';
   }
   if (!data) return;
