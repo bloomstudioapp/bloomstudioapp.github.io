@@ -95,11 +95,37 @@ function orderCardHTML(o) {
 }
 
 /* ---------- messages ---------- */
+const STICKER_PREFIX = '[[ny:';
+const EMOJI_SMILE = ['😀','😃','😄','😁','😆','😅','😂','🤣','🥲','😊','😇','🙂','🙃','😉','😌','😍','🥰','😘','😗','😙','😚','😋','😛','😝','😜','🤪','🤨','🧐','🤓','😎','🥳','😏','😒','😞','😔','😟','😕','🙁','☹️','😣','😖','😫','😩','🥺','😢','😭','😤','😠','😡','🤬','🤯','😳','🥵','🥶','😱','😨','😰','😥','😓','🤗','🤔','🤭','🤫','🤥','😶','😐','😑','😬','🙄','😯','😦','😧','😮','😲','🥱','😴','🤤','😪','😵','🤐','🥴','🤢','🤮','🤧','🤒','🤕','🤑','🤠','😈','👿','👻','💀','👽','🤖','🎃','😺','😸','😹','😻','😼','😽','🙀','😿','😾','👍','👎','👏','🙌','🙏','🤝','💪','❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','💕','💞','💓','💗','💖','💘','💝','✨','🌟','⭐️','🔥','🎉','🎊','💯','💫'];
+const EMOJI_NY = ['🎄','🎅','🤶','🧑‍🎄','⛄','☃️','❄️','🎁','🔔','🕯️','🦌','🧦','🍊','🍾','🥂','🎉','✨','🌟','⛷️','🛷','🕰️','🥳','🧸','🍬','🍭','🎊','🔔','📯'];
+function isNYSticker(text) {
+  const s = String(text || '').trim();
+  if (!s || s.indexOf(STICKER_PREFIX) !== 0 || s.slice(-2) !== ']]') return '';
+  const e = s.slice(STICKER_PREFIX.length, -2);
+  return EMOJI_NY.indexOf(e) !== -1 ? e : '';
+}
+function stickerText(emoji) { return STICKER_PREFIX + emoji + ']]'; }
+function emojiPanelHTML() {
+  if (!ui.emojiOpen) return '';
+  const tab = ui.emojiTab === 'ny' ? 'ny' : 'smile';
+  const items = tab === 'ny'
+    ? EMOJI_NY.map(e => '<button type="button" class="sticker-item" data-action="sticker-send" data-sticker="' + esc(stickerText(e)) + '" aria-label="Отправить новогодний стикер">' + e + '</button>').join('')
+    : EMOJI_SMILE.map(e => '<button type="button" class="emoji-item" data-action="emoji-insert" data-emoji="' + e + '" aria-label="Вставить смайлик ' + e + '">' + e + '</button>').join('');
+  return '<div class="emoji-panel" id="chat-emoji" role="dialog" aria-label="Смайлики и стикеры">' +
+    '<div class="emoji-tabs" role="tablist">' +
+      '<button type="button" role="tab" class="etab' + (tab === 'smile' ? ' active' : '') + '" aria-selected="' + (tab === 'smile') + '" data-action="emoji-tab" data-tab="smile">Смайлики</button>' +
+      '<button type="button" role="tab" class="etab' + (tab === 'ny' ? ' active' : '') + '" aria-selected="' + (tab === 'ny') + '" data-action="emoji-tab" data-tab="ny">🎄 Новогодние стикеры</button>' +
+      '<button type="button" class="emoji-close" type="button" data-action="msg-emoji" aria-label="Закрыть панель">' + icon('close') + '</button>' +
+    '</div>' +
+    '<div class="emoji-grid' + (tab === 'ny' ? ' stickers' : '') + '" role="tabpanel">' + items + '</div>' +
+  '</div>';
+}
+
 function threadItemHTML(t) {
   const me = viewer(), peer = threadPeer(t), m = lastMsg(t);
   const un = (t.unread || {})[me.id] || 0;
   let prev = 'Нет сообщений';
-  if (m) prev = (m.audio ? 'Голосовое сообщение' : (m.image ? 'Фото' : (m.text || 'Вложение')));
+  if (m) prev = (m.audio ? 'Голосовое сообщение' : (m.image ? 'Фото' : (isNYSticker(m.text) ? m.text : (m.text || 'Вложение'))));
   if (m && m.from === me.id) prev = 'Вы: ' + prev;
   return '<a class="thread' + (ui.param === t.id ? ' active' : '') + '" href="#/messages/' + t.id + '" data-nav="messages/' + t.id + '"' + (ui.param === t.id ? ' aria-current="page"' : '') + '>' +
     avatar(peer, 44) +
@@ -202,7 +228,9 @@ function msgHTML(m, t) {
   if (m.audio) {
     inner += '<span class="bubble media voice"><audio controls preload="metadata" src="' + esc(m.audio) + '"></audio><span class="voice-dur">Голосовое · ' + fmtDur(m.audioDur || 0) + '</span></span>';
   }
-  if (m.text) inner += '<span class="bubble">' + highlightText(m.text, q) + '</span>';
+  const st = isNYSticker(m.text);
+  if (st) inner += '<span class="bubble sticker" role="img" aria-label="Новогодний стикер">' + esc(st) + '</span>';
+  else if (m.text) inner += '<span class="bubble">' + highlightText(m.text, q) + '</span>';
   let meta = '<span class="meta">' + fmtTime(m.at);
   if (own) {
     if (m.status === 'queue') meta += '<span>' + icon('cloud') + ' Ждёт сети</span>';
@@ -248,7 +276,9 @@ function chatPaneHTML(t) {
     banner +
     '<div class="chat-scroll" id="chat-scroll">' + (t.messages.length ? list : '<div class="chat-empty">' + icon('chat') + '<strong>Начните разговор</strong><span>Напишите автору первым — сообщение появится здесь.</span></div>') + '</div>' +
     '<div id="chat-attach">' + chatAttachHTML() + '</div>' +
+    '<div id="chat-emoji-slot">' + emojiPanelHTML() + '</div>' +
     '<form class="composer-bar" data-form="message" data-thread="' + t.id + '">' +
+      '<button class="icon-btn plain emoji-btn' + (ui.emojiOpen ? ' active' : '') + '" type="button" data-action="msg-emoji" aria-label="Смайлики и стикеры" aria-expanded="' + (ui.emojiOpen ? 'true' : 'false') + '" title="Смайлики и стикеры">' + icon('smile') + '</button>' +
       '<label class="icon-btn plain" title="Прикрепить фото"><input class="sr" type="file" accept="image/*" data-upload="msg" aria-label="Прикрепить фото"><span aria-hidden="true">' + icon('camera') + '</span></label>' +
       '<button class="icon-btn plain mic-btn' + (ui.rec ? ' rec' : '') + '" type="button" data-action="msg-record" aria-label="' + (ui.rec ? 'Остановить запись' : 'Записать голосовое сообщение') + '" title="' + (ui.rec ? 'Остановить запись' : 'Голосовое сообщение') + '">' + icon(ui.rec ? 'square' : 'mic') + '</button>' +
       '<textarea id="msg-input" rows="1" placeholder="Сообщение…" aria-label="Текст сообщения" maxlength="2000">' + esc(draft) + '</textarea>' +
