@@ -375,6 +375,41 @@ const ACTIONS = {
   },
 
   /* messages */
+  'msg-emoji'() {
+    ui.emojiOpen = !ui.emojiOpen;
+    const slot = $('#chat-emoji-slot');
+    if (slot) {
+      slot.innerHTML = emojiPanelHTML();
+      const btn = document.querySelector('.composer-bar .emoji-btn');
+      if (btn) { btn.classList.toggle('active', ui.emojiOpen); btn.setAttribute('aria-expanded', ui.emojiOpen ? 'true' : 'false'); }
+      if (ui.emojiOpen) { try { slot.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
+    } else render();
+    const mi = $('#msg-input'); if (mi) { try { mi.focus(); } catch (e) { /* ignore */ } }
+  },
+  'emoji-tab'(el) {
+    ui.emojiTab = el.dataset.tab === 'ny' ? 'ny' : 'smile';
+    ui.emojiOpen = true;
+    const slot = $('#chat-emoji-slot');
+    if (slot) slot.innerHTML = emojiPanelHTML(); else render();
+  },
+  'emoji-insert'(el) {
+    const em = el.dataset.emoji || '';
+    const ta = $('#msg-input'); if (!ta) return;
+    const start = (ta.selectionStart != null) ? ta.selectionStart : ta.value.length;
+    const end = (ta.selectionEnd != null) ? ta.selectionEnd : ta.value.length;
+    ta.value = ta.value.slice(0, start) + em + ta.value.slice(end);
+    const pos = start + em.length;
+    try { ta.focus(); ta.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
+    try { ta.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* ignore */ }
+  },
+  'sticker-send'(el) {
+    const ta = $('#msg-input');
+    const f = ta ? ta.closest('form[data-form="message"]') : null;
+    const threadId = (f && f.dataset.thread) || (ui.view === 'messages' ? ui.param : null);
+    const st = el.dataset.sticker || '';
+    if (!threadId || !st) return;
+    return sendSticker(threadId, st);
+  },
   'msg-reveal'(el) {
     state.threads.forEach(t => t.messages.forEach(m => { if (m.id === el.dataset.id) m.revealed = true; }));
     save(); ui.focusMsg = false; render();
@@ -407,7 +442,8 @@ const ACTIONS = {
     const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
     const m = t.messages.find(x => x.id === el.dataset.id); if (!m) return;
     const sender = userById(m.from);
-    ui.replyTo = { threadId: t.id, id: m.id, name: sender.name, text: m.text || (m.image ? 'Фото' : (m.audio ? 'Голосовое сообщение' : 'Вложение')) };
+    const st = (typeof isNYSticker === 'function' && isNYSticker(m.text)) ? 'Новогодний стикер ' + m.text : '';
+    ui.replyTo = { threadId: t.id, id: m.id, name: sender.name, text: st || m.text || (m.image ? 'Фото' : (m.audio ? 'Голосовое сообщение' : 'Вложение')) };
     const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
     const mi = $('#msg-input'); if (mi) { try { mi.focus(); } catch (e) { /* ignore */ } }
   },
@@ -499,6 +535,14 @@ const ACTIONS = {
     try { await dbRemoveAvatar(); toast('Аватар сброшен.'); render(); }
     catch (e) { toast('Не удалось сбросить аватар: ' + ((e && e.message) || e)); }
   },
+  async 'remove-cover'() {
+    try { await dbRemoveCover(); toast('Обложка сброшена.'); render(); }
+    catch (e) { toast('Не удалось сбросить обложку: ' + ((e && e.message) || e)); }
+  },
+  'open-follows'(el) {
+    ui.modal = { type: 'follows', kind: el.dataset.kind === 'following' ? 'following' : 'followers', id: el.dataset.id || state.currentUserId };
+    renderModal();
+  },
   'open-edit-product'(el) { ui.modal = { type: 'edit-product', id: el.dataset.id, label: 'Редактировать товар' }; renderModal(); },
   'open-edit-service'(el) { ui.modal = { type: 'edit-service', id: el.dataset.id, label: 'Редактировать услугу' }; renderModal(); },
   'open-edit-work'(el) { ui.modal = { type: 'edit-work', id: el.dataset.id, label: 'Редактировать работу' }; renderModal(); },
@@ -575,8 +619,13 @@ const ACTIONS = {
     }
     if (res && res.reason === 'denied') { ui.modal = { type: 'notif-prompt', mode: 'denied' }; renderModal(); return; }
     if (res && res.reason === 'unsupported') { ui.modal = { type: 'notif-prompt', mode: 'unsupported' }; renderModal(); return; }
+    if (res && res.reason === 'prompt') {
+      try { localStorage.setItem('bloom-notif-prompt-tried', '1'); } catch (e) { /* ignore */ }
+      ui.modal = { type: 'notif-prompt', mode: 'manual' }; renderModal();
+      return;
+    }
+    if (res && res.reason === 'nosw') { toast('Не удалось подключить Service Worker — обновите страницу (закройте и откройте сайт заново) и повторите.'); return; }
     if (res && res.reason === 'save') { toast('Уведомления разрешены, но подписка не сохранилась на сервере: ' + ((res && res.error) || 'ошибка') + '. Проверьте интернет и войдите в аккаунт.'); return; }
-    if (res && res.reason === 'prompt') { toast('Разрешение не выдано. Нажмите ещё раз и выберите «Разрешить» в запросе браузера.'); return; }
     toast('Не удалось включить уведомления: ' + ((res && res.error) || 'попробуйте ещё раз.'));
   },
   'notif-later'() {
@@ -599,6 +648,8 @@ const ACTIONS = {
       if (res && res.reason === 'save') { toast('Не удалось сохранить подписку на сервере: ' + ((res && res.error) || 'ошибка')); return; }
       if (res && res.reason === 'denied') { toast('Уведомления запрещены в настройках браузера или телефона для этого сайта.'); return; }
       if (res && res.reason === 'unsupported' && typeof pushUnsupportedHint === 'function') { toast(pushUnsupportedHint()); return; }
+      if (res && res.reason === 'nosw') { toast('Не удалось подключить Service Worker — обновите страницу и повторите.'); return; }
+      if (res && res.reason === 'prompt') { ui.modal = { type: 'notif-prompt', mode: 'manual' }; renderModal(); return; }
       toast('Не удалось включить push: ' + ((res && res.error) || 'проверьте интернет и попробуйте снова.'));
       return;
     }
@@ -870,6 +921,16 @@ async function handleImageFiles(kind, fileList) {
       const box = $('#ep-avatar'); if (box) box.innerHTML = avatar(meUser(), 72);
       toast('Аватар обновлён. Не забудьте сохранить профиль.');
     } catch (e2) { toast('Не удалось загрузить аватар: ' + ((e2 && e2.message) || e2)); }
+    return;
+  }
+  if (kind === 'cover') {
+    const d = await compressImage(files[0], 1600, 0.82);
+    if (!d) { toast('Не удалось прочитать файл.'); return; }
+    try {
+      await dbUploadCover(d);
+      toast('Обложка профиля обновлена.');
+      render();
+    } catch (e2) { toast('Не удалось загрузить обложку: ' + ((e2 && e2.message) || e2)); }
     return;
   }
   if (kind === 'msg') {
