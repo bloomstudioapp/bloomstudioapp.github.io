@@ -70,6 +70,22 @@ function fmtTime(ts) { return new Date(ts).toLocaleTimeString('ru-RU', { hour: '
 function money(n) { return Number(n || 0).toLocaleString('ru-RU') + ' ₽'; }
 function rangeText(from, to) { return to && to > from ? 'от ' + money(from) + ' до ' + money(to) : 'от ' + money(from); }
 
+const MEDIA_SPEEDS = [1, 1.5, 2];
+function fmtSpeed(s) { return (Number(s) === 1 ? '1' : String(s).replace('.', ',')) + '×'; }
+function getMediaSpeed(key, def) {
+  try { const v = Number(localStorage.getItem(key)); return MEDIA_SPEEDS.indexOf(v) !== -1 ? v : (def || 1); } catch (e) { return def || 1; }
+}
+function setMediaSpeed(key, v) { try { localStorage.setItem(key, String(v)); } catch (e) { /* ignore */ } }
+function nextMediaSpeed(key) {
+  const cur = getMediaSpeed(key, 1);
+  const i = MEDIA_SPEEDS.indexOf(cur);
+  const next = MEDIA_SPEEDS[(i + 1) % MEDIA_SPEEDS.length];
+  setMediaSpeed(key, next);
+  return next;
+}
+function applyMediaRate(el, rate) {
+  try { el.playbackRate = rate; el.preservesPitch = true; el.webkitPreservesPitch = true; el.mozPreservesPitch = true; } catch (e) { /* ignore */ }
+}
 function followersCount(id) { return state.users.filter(u => (u.following || []).includes(id)).length; }
 function reviewsOf(sellerId) { return state.reviews.filter(r => r.sellerId === sellerId); }
 function avgRating(sellerId) {
