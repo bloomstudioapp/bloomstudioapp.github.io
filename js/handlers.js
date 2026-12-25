@@ -1888,7 +1888,7 @@ const CREATE_FIELDS = ['f-post-text', 'f-post-cat', 'f-post-tags', 'f-post-vis',
 let _saveTimer = null;
 function scheduleSave() {
   if (_saveTimer) clearTimeout(_saveTimer);
-  _saveTimer = setTimeout(function () { _saveTimer = null; save(); }, 400);
+  _saveTimer = setTimeout(function () { _saveTimer = null; save(); }, 800);
 }
 let _draftTimer = null;
 function schedulePersistDrafts() {
@@ -1897,7 +1897,7 @@ function schedulePersistDrafts() {
     _draftTimer = null;
     persistFormDrafts();
     if (ui.view === 'create') markDraftSavedUI();
-  }, 450);
+  }, 800);
 }
 
 document.addEventListener('input', function (e) {
