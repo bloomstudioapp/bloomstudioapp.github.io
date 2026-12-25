@@ -3,11 +3,13 @@
 
 function shopView() {
   const me = viewer();
-  const tabs = [['products', 'Товары'], ['services', 'Услуги'], ['orders', 'Мои заказы']];
+  const tabs = [['products', 'Товары'], ['services', 'Услуги'], ['wishes', 'Хочу такое'], ['pools', 'Складчина'], ['barter', 'Бартер'], ['auctions', 'Аукцион'], ['orders', 'Мои заказы']];
   const tab = ui.shopTab || 'products';
   let body = '';
   if (tab === 'orders') {
     body = ordersListHTML();
+  } else if (['wishes', 'pools', 'barter', 'auctions'].indexOf(tab) !== -1 && typeof extraShopTabHTML === 'function') {
+    body = extraShopTabHTML(tab);
   } else {
     const cats = SHOP_CATS;
     let cards;
@@ -86,6 +88,7 @@ function orderCardHTML(o) {
     '<h3>' + esc(o.title) + '</h3>' +
     '<div class="order-meta"><span>Сумма: <b>' + money(o.price) + '</b></span><span>' + (seller ? 'Покупатель' : 'Продавец') + ': <b>' + esc(other.name) + '</b></span><span>Тип: ' + (o.kind === 'service' ? 'услуга' : 'товар') + '</span></div>' +
     stepsHtml +
+    (typeof orderChronicleHTML === 'function' ? orderChronicleHTML(o) : '') +
     review +
     '<div class="order-actions">' + actions + '</div>' +
     '</article>';
