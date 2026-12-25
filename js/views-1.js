@@ -147,8 +147,12 @@ function postCardHTML(p) {
   const liked = p.likes.includes(me.id), saved = (me.saved || []).includes(p.id);
   const imgs = (p.images || []).slice(0, 4);
   const extra = (p.images || []).length > 4;
+  const th = (typeof themeForPost === 'function') ? themeForPost(p) : null;
+  const showBa = !!(p.beforeAfter && (p.images || []).length >= 2 && typeof baSliderHTML === 'function');
   let media = '';
-  if (imgs.length) {
+  if (showBa) {
+    media = '<div class="post-media ba-wrap">' + baSliderHTML(p.images[0], p.images[1]) + '</div>';
+  } else if (imgs.length) {
     const cls = 'post-media n' + imgs.length;
     media = '<div class="' + cls + '">' + imgs.map((ref, i) =>
       '<button class="pm-btn' + (extra && i === 3 ? ' more' : '') + '" type="button" data-action="open-post" data-id="' + p.id + '" aria-label="Открыть публикацию: ' + esc(p.text.slice(0, 40)) + '"' + (extra && i === 3 ? ' data-more="+' + (p.images.length - 4) + '"' : '') + '><img src="' + imgSrc(ref) + '" alt="Работа: ' + esc(p.text.slice(0, 60)) + '"></button>'
@@ -162,6 +166,7 @@ function postCardHTML(p) {
         '<div class="who"><button type="button" data-nav="profile/' + u.id + '">' + esc(u.name) + '</button><div class="meta"><span>@' + esc(u.handle) + '</span><span>·</span><time datetime="' + new Date(p.at).toISOString() + '">' + timeAgo(p.at) + '</time></div></div>' +
         '<span class="spacer"></span>' +
         (p.category ? '<span class="chip accent">' + esc(p.category) + '</span>' : '') +
+        (th ? '<span class="chip">' + icon('sparkle') + 'Тема: ' + esc(th.title) + '</span>' : '') +
       '</div>' +
       media +
       '<div class="post-body">' +
@@ -242,6 +247,7 @@ function homeView() {
               '<button class="icon-btn" type="button" data-action="quick-create" data-tab="service" aria-label="Предложить услугу" title="Предложить услугу">' + icon('tag') + '</button>' +
             '</div>' +
           '</div>' +
+          '<div class="home-extras">' + (typeof trailBlockHTML === 'function' ? trailBlockHTML() + homeThemeHTML() : '') + '</div>' +
           feed +
         '</section>' +
         '<aside class="rail" aria-label="Рекомендации">' +
@@ -262,17 +268,22 @@ function workCardHTML(w) {
 }
 function productCardHTML(p) {
   const u = userById(p.userId);
+  const rev = !!p.secret && !(typeof isRevealed === 'function' && isRevealed(p.id));
   return '<article class="prod-card">' +
-    '<button class="prod-img" type="button" data-action="open-product" data-id="' + p.id + '" aria-label="Открыть товар: ' + esc(p.title) + '"><img src="' + imgSrc(p.image) + '" alt="' + esc(p.title) + '"></button>' +
+    '<button class="prod-img' + (rev ? ' secret' : '') + '" type="button" data-action="open-product" data-id="' + p.id + '" aria-label="Открыть товар: ' + esc(p.title) + '"><img src="' + imgSrc(p.image) + '" alt="' + esc(rev ? 'Секретный лот' : p.title) + '"' + (rev ? ' class="secret-img"' : '') + '>' + (rev ? '<span class="secret-badge">' + icon('bag') + 'Сюрприз</span>' : '') + '</button>' +
     '<div class="prod-body"><h3>' + esc(p.title) + '</h3><div class="price">' + money(p.price) + '</div><div class="seller">' + esc(u.name) + '</div>' +
-    '<button class="btn primary sm" type="button" data-action="open-product" data-id="' + p.id + '">Заказать</button></div></article>';
+    (rev ? '<button class="btn soft sm" type="button" data-action="reveal-secret" data-id="' + p.id + '">' + icon('eye') + 'Открыть сюрприз</button>' : '<button class="btn primary sm" type="button" data-action="open-product" data-id="' + p.id + '">Заказать</button>') +
+    '</div></article>';
 }
 function serviceCardHTML(s) {
   const u = userById(s.userId);
+  const rev = !!s.secret && !(typeof isRevealed === 'function' && isRevealed(s.id));
+  const exRef = s.examples && s.examples[0] ? s.examples[0] : s.image;
   return '<article class="prod-card">' +
-    '<button class="prod-img" type="button" data-action="open-service" data-id="' + s.id + '" aria-label="Открыть услугу: ' + esc(s.title) + '"><img src="' + imgSrc(s.examples && s.examples[0] ? s.examples[0] : s.image) + '" alt="' + esc(s.title) + '"></button>' +
+    '<button class="prod-img' + (rev ? ' secret' : '') + '" type="button" data-action="open-service" data-id="' + s.id + '" aria-label="Открыть услугу: ' + esc(s.title) + '"><img src="' + imgSrc(exRef) + '" alt="' + esc(rev ? 'Секретный лот' : s.title) + '"' + (rev ? ' class="secret-img"' : '') + '>' + (rev ? '<span class="secret-badge">' + icon('bag') + 'Сюрприз</span>' : '') + '</button>' +
     '<div class="prod-body"><h3>' + esc(s.title) + '</h3><div class="price" style="font-size:14px">' + rangeText(s.priceFrom, s.priceTo) + '</div><div class="seller">' + esc(u.name) + ' · срок ' + esc(s.term) + '</div>' +
-    '<button class="btn primary sm" type="button" data-action="open-service" data-id="' + s.id + '">Оставить заявку</button></div></article>';
+    (rev ? '<button class="btn soft sm" type="button" data-action="reveal-secret" data-id="' + s.id + '">' + icon('eye') + 'Открыть сюрприз</button>' : '<button class="btn primary sm" type="button" data-action="open-service" data-id="' + s.id + '">Оставить заявку</button>') +
+    '</div></article>';
 }
 function authorCardHTML(u) {
   const works = state.works.filter(w => w.userId === u.id).length;
@@ -285,6 +296,7 @@ function authorCardHTML(u) {
 
 function exploreResults() {
   const me = meUser();
+  if (ui.exploreTab === 'themes' && typeof exploreThemesHTML === 'function') return exploreThemesHTML();
   const q = (ui.exploreQuery || '').trim().toLowerCase();
   const match = (parts) => !q || parts.join(' ').toLowerCase().includes(q);
   if (ui.exploreTab === 'authors') {
@@ -312,9 +324,9 @@ function emptyBlock(title, text) {
 }
 
 function exploreView() {
-  const tabs = [['works', 'Работы'], ['authors', 'Авторы'], ['shop', 'Товары и услуги']];
+  const tabs = [['works', 'Работы'], ['authors', 'Авторы'], ['shop', 'Товары и услуги'], ['themes', 'Тема недели']];
   const cats = ui.exploreTab === 'shop' ? SHOP_CATS : CATS;
-  const showChips = ui.exploreTab !== 'authors';
+  const showChips = ui.exploreTab !== 'authors' && ui.exploreTab !== 'themes';
   return '' +
     '<div class="container">' +
       '<div class="page-head"><div><h1>Обзор</h1><p class="sub">Найдите авторов, работы и вещи, которые хочется сохранить.</p></div></div>' +
@@ -354,6 +366,10 @@ function createView() {
         '<div class="field"><label for="f-post-tags">Теги</label><input id="f-post-tags" type="text" placeholder="керамика, глазурь, процесс" value="' + esc(d.tags || '') + '"><span class="hint">Через запятую</span></div>' +
       '</div>' +
       '<div class="field"><label for="f-post-vis">Кто увидит</label><select id="f-post-vis"><option value="all"' + (!d.visibility || d.visibility === 'all' ? ' selected' : '') + '>Все пользователи</option><option value="followers"' + (d.visibility === 'followers' ? ' selected' : '') + '>Подписчики</option><option value="private"' + (d.visibility === 'private' ? ' selected' : '') + '>Только я</option></select></div>' +
+      '<div class="check-list">' +
+        '<label class="check-line"><input type="checkbox" id="f-post-ba"' + (d.beforeAfter ? ' checked' : '') + '> <span>' + icon('layers') + ' Слайдер «До/После» <span class="hint">первое фото — «До», второе — «После»</span></span></label>' +
+        (typeof currentTheme === 'function' ? '<label class="check-line"><input type="checkbox" id="f-post-theme"' + (d.theme ? ' checked' : '') + '> <span>' + icon('sparkle') + ' Тема недели: «' + esc(currentTheme().title) + '»</span></label>' : '') +
+      '</div>' +
       '<div class="form-actions"><button class="btn primary" type="submit">Опубликовать</button><button class="btn ghost" type="button" data-action="reset-form">Очистить</button>' + draftStatusHTML() + '</div>' +
       '</form>';
   } else if (tab === 'story') {
@@ -371,6 +387,7 @@ function createView() {
         '<div class="field"><label for="f-prod-cat">Категория</label><select id="f-prod-cat">' + opt(prodCats, d.category || 'Керамика') + '</select></div>' +
       '</div>' +
       '<div class="field"><label for="f-prod-desc">Описание<span class="char-count" data-for="f-prod-desc" id="count-f-prod-desc"></span></label><textarea id="f-prod-desc" maxlength="600" placeholder="Размер, материал, сроки изготовления…">' + esc(d.desc || '') + '</textarea></div>' +
+      '<div class="check-list"><label class="check-line"><input type="checkbox" id="f-prod-secret"' + (d.secret ? ' checked' : '') + '> <span>' + icon('bag') + ' Сюрприз: скрывать фото до заказа <span class="hint">покупатель увидит размытое фото и откроет его сам</span></span></label></div>' +
       '<div class="form-actions"><button class="btn primary" type="submit">Выставить в магазине</button><button class="btn ghost" type="button" data-action="reset-form">Очистить</button>' + draftStatusHTML() + '</div>' +
       '</form>';
   } else {
@@ -383,6 +400,7 @@ function createView() {
       '</div>' +
       '<div class="field"><label for="f-serv-term">Сроки выполнения</label><input id="f-serv-term" type="text" placeholder="3–7 дней" maxlength="40" value="' + esc(d.term || '') + '"></div>' +
       '<div class="field"><span class="lbl">Примеры работ</span>' + uploadBox('service', true, 'Добавьте примеры', 'До 3 изображений · можно перетащить файлы', 'f-service-files') + '<div id="pending-thumbs">' + thumbsHTML() + '</div></div>' +
+      '<div class="check-list"><label class="check-line"><input type="checkbox" id="f-serv-secret"' + (d.secret ? ' checked' : '') + '> <span>' + icon('bag') + ' Сюрприз: скрывать примеры до открытия</span></label></div>' +
       '<div class="form-actions"><button class="btn primary" type="submit">Опубликовать услугу</button><button class="btn ghost" type="button" data-action="reset-form">Очистить</button>' + draftStatusHTML() + '</div>' +
       '</form>';
   }
