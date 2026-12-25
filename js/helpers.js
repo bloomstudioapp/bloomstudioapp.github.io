@@ -404,6 +404,43 @@ function syncPushAfterLogin() {
     enablePushSubscription(false).catch(function () { /* ignore */ });
   } catch (e) { /* ignore */ }
 }
+/* ---------- запрос разрешения на уведомления (окно как в обычном приложении) ---------- */
+function notifPromptMode() {
+  try {
+    if (typeof Backend === 'undefined' || Backend.mode !== 'supabase' || !state.currentUserId) return null;
+    if (state.settings && state.settings.browserNotif === false) return null;
+    if (typeof pushSupported !== 'function' || !pushSupported()) return 'unsupported';
+    if (typeof Notification === 'undefined') return 'unsupported';
+    if (Notification.permission === 'default') return 'ask';
+    if (Notification.permission === 'denied') return 'denied';
+    return null;
+  } catch (e) { return null; }
+}
+function notifPromptSnoozed() {
+  try {
+    const until = Number(localStorage.getItem('bloom-notif-prompt-until') || 0);
+    return !!until && Date.now() < until;
+  } catch (e) { return false; }
+}
+function snoozeNotifPrompt(ms) {
+  try { localStorage.setItem('bloom-notif-prompt-until', String(Date.now() + (ms || 24 * 3600 * 1000))); } catch (e) { /* ignore */ }
+}
+function maybeShowNotifPrompt(force) {
+  try {
+    if (!force && notifPromptSnoozed()) return;
+    if (typeof ui !== 'undefined' && ui && ui.modal) return;
+    if (typeof ui !== 'undefined' && ui && (ui.view === 'auth' || ui.onboardPending)) return;
+    const mode = notifPromptMode();
+    if (!mode) return;
+    if (!force) {
+      try {
+        if (sessionStorage.getItem('bloom-notif-prompt-shown') === '1') return;
+        sessionStorage.setItem('bloom-notif-prompt-shown', '1');
+      } catch (e) { /* ignore */ }
+    }
+    openModal({ type: 'notif-prompt', mode: mode });
+  } catch (e) { /* ignore */ }
+}
 function showBrowserNotification(title, body, link) {
   try {
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
