@@ -32,6 +32,22 @@ function translateDbError(err) {
   if (/invalid input syntax for type uuid/i.test(m)) return 'Некорректный идентификатор записи.';
   return m || 'Неизвестная ошибка';
 }
+/* сетевые запросы с таймаутом: при слабой сети интерфейс не должен зависать навсегда */
+function fetchWithTimeout(input, init) {
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  let timer = null;
+  if (ctrl) timer = setTimeout(function () { try { ctrl.abort(); } catch (e) { /* ignore */ } }, 15000);
+  const opts = Object.assign({}, init || {});
+  if (ctrl && !opts.signal) opts.signal = ctrl.signal;
+  return fetch(input, opts).then(function (res) {
+    if (timer) clearTimeout(timer);
+    return res;
+  }, function (err) {
+    if (timer) clearTimeout(timer);
+    throw err;
+  });
+}
+
 function translateAuthError(msg) {
   const m = String(msg || '');
   if (/Invalid login credentials/i.test(m)) return 'Неверный email или пароль.';
@@ -152,7 +168,8 @@ const Backend = {
     if (!this.cfg.url || !this.cfg.key || !hasSupabaseLib()) { this.mode = 'demo'; return; }
     try {
       this.client = window.supabase.createClient(this.cfg.url, this.cfg.key, {
-        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+        global: { fetch: fetchWithTimeout }
       });
     } catch (e) {
       this.mode = 'demo';
@@ -181,8 +198,13 @@ const Backend = {
       const session = res && res.data && res.data.session;
       if (session && session.user) {
         state.currentUserId = session.user.id;
-        await this.afterLogin();
+        /* сохранённый вход: сразу открываем приложение, данные догружаем в фоне */
         if (ui.view === 'auth' && !ui.recovering) location.hash = '#/home';
+        render();
+        try { await this.afterLogin(); } catch (e) {
+          this.remoteError = 'Нет связи с сервером. Вход сохранён — данные подгрузятся, когда появится интернет.';
+        }
+        if (state.currentUserId && ui.view !== 'auth') render();
       } else {
         state.currentUserId = null;
       }
@@ -208,7 +230,9 @@ const Backend = {
         await c.from('profiles').insert({ id: me, name: name.slice(0, 60), handle: base + '_' + Math.random().toString(36).slice(2, 6) });
       }
     } catch (e) { /* профиль создаст триггер; продолжаем загрузку */ }
-    await this.loadSnapshot();
+    try { await this.loadSnapshot(); } catch (e) {
+      this.remoteError = 'Нет связи с сервером. Данные обновятся позже.';
+    }
     this.subscribe();
   },
 
