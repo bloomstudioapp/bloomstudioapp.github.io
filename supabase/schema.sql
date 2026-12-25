@@ -41,8 +41,10 @@ create table if not exists public.profiles (
   dirs text[] not null default '{}',
   links jsonb not null default '[]'::jsonb,
   avatar_url text,
+  cover_url text,
   created_at timestamptz not null default now()
 );
+alter table public.profiles add column if not exists cover_url text;
 
 create table if not exists public.follows (
   follower_id uuid not null references public.profiles(id) on delete cascade,
