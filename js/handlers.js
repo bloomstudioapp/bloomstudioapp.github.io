@@ -554,6 +554,38 @@ const ACTIONS = {
   },
   async 'notif-read-all'() { await dbMarkAllNotifsRead(); },
 
+  /* Запрос разрешения на уведомления (окно как в обычном приложении) */
+  async 'notif-allow'() {
+    if (typeof Backend === 'undefined' || Backend.mode !== 'supabase' || !state.currentUserId) {
+      toast('Уведомления работают в облачном режиме после входа в аккаунт.');
+      return;
+    }
+    if (typeof pushSupported === 'function' && !pushSupported()) {
+      ui.modal = { type: 'notif-prompt', mode: 'unsupported' }; renderModal();
+      return;
+    }
+    let res = { ok: false };
+    try { res = await enablePushSubscription(true); } catch (e) { res = { ok: false, reason: 'error', error: (e && e.message) || String(e) }; }
+    if (res && res.ok) {
+      state.settings.browserNotif = true; save();
+      closeModal();
+      toast('Уведомления включены — они придут, даже когда приложение закрыто.');
+      if (typeof refreshPushStatusUI === 'function') setTimeout(refreshPushStatusUI, 50);
+      return;
+    }
+    if (res && res.reason === 'denied') { ui.modal = { type: 'notif-prompt', mode: 'denied' }; renderModal(); return; }
+    if (res && res.reason === 'unsupported') { ui.modal = { type: 'notif-prompt', mode: 'unsupported' }; renderModal(); return; }
+    if (res && res.reason === 'save') { toast('Уведомления разрешены, но подписка не сохранилась на сервере: ' + ((res && res.error) || 'ошибка') + '. Проверьте интернет и войдите в аккаунт.'); return; }
+    if (res && res.reason === 'prompt') { toast('Разрешение не выдано. Нажмите ещё раз и выберите «Разрешить» в запросе браузера.'); return; }
+    toast('Не удалось включить уведомления: ' + ((res && res.error) || 'попробуйте ещё раз.'));
+  },
+  'notif-later'() {
+    if (typeof snoozeNotifPrompt === 'function') snoozeNotifPrompt(24 * 3600 * 1000);
+    closeModal();
+    toast('Напомним позже — включить можно в «Настройках → Уведомления».');
+  },
+  async 'notif-recheck'() { return ACTIONS['notif-allow'](); },
+
   /* Проверка push-уведомлений на этом устройстве */
   async 'push-test'() {
     if (typeof Backend === 'undefined' || Backend.mode !== 'supabase' || !state.currentUserId || !Backend.client) {
