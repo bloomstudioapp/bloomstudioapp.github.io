@@ -212,9 +212,10 @@ function renderModal() {
   const m = ui.modal;
   if (!m || ui.view === 'auth') {
     root.innerHTML = ''; document.body.style.overflow = '';
-    root._open = false;
+    root._open = false; root._modalRef = null;
     return;
   }
+  if (m.type === 'video-note' && root._open && root._modalRef === m) return;
   let html = '';
   if (m.type === 'post') html = postModalHTML(m.id);
   else if (m.type === 'product') html = productModalHTML(m.id);
@@ -236,7 +237,7 @@ function renderModal() {
   else if (m.type === 'edit-work') html = editWorkModalHTML(m.id);
   if (!html && typeof extraModalHTML === 'function') html = extraModalHTML(m);
 
-  if (!html) { root.innerHTML = ''; document.body.style.overflow = ''; root._open = false; return; }
+  if (!html) { root.innerHTML = ''; document.body.style.overflow = ''; root._open = false; root._modalRef = null; return; }
   const wasOpen = !!root._open;
   if (!wasOpen) ui._lastFocus = document.activeElement;
   document.body.style.overflow = 'hidden';
@@ -248,6 +249,7 @@ function renderModal() {
     root.innerHTML = '<div class="modal-backdrop" data-action="backdrop"><div class="modal' + (m.sm ? ' sm' : '') + '" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">' + html + '</div></div>';
   }
   root._open = true;
+  root._modalRef = m;
   if (!wasOpen) focusModal();
 }
 
