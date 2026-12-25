@@ -3,6 +3,57 @@
 
 let _storyTimer = null;
 function clearStoryTimer() { if (_storyTimer) { clearTimeout(_storyTimer); _storyTimer = null; } }
+
+/* ---------- голосовые сообщения: запись с микрофона ---------- */
+let _voiceRec = null;
+async function startVoiceRec() {
+  if (_voiceRec) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    toast('Запись голоса не поддерживается этим браузером.');
+    return;
+  }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { toast('Не удалось получить доступ к микрофону. Разрешите его в настройках браузера.'); return; }
+  let mr;
+  try { mr = new MediaRecorder(stream); }
+  catch (e) { try { stream.getTracks().forEach(t => t.stop()); } catch (e2) { /* ignore */ } toast('Не удалось начать запись.'); return; }
+  const rec = { recorder: mr, stream: stream, chunks: [], startedAt: Date.now(), timer: null, cancelled: false, threadId: ui.param };
+  mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) rec.chunks.push(ev.data); };
+  mr.onstop = function () {
+    if (rec.timer) { clearInterval(rec.timer); rec.timer = null; }
+    if (rec.cancelled) return;
+    const dur = Math.max(1, Math.round((Date.now() - rec.startedAt) / 1000));
+    const blob = new Blob(rec.chunks, { type: mr.mimeType || 'audio/webm' });
+    if (!blob.size) { toast('Запись пустая — попробуйте ещё раз.'); return; }
+    const fr = new FileReader();
+    fr.onload = function () {
+      ui.voice = { data: String(fr.result), dur: dur, threadId: rec.threadId };
+      const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
+      const mi = $('#msg-input'); if (mi) { try { mi.focus(); } catch (e) { /* ignore */ } }
+    };
+    fr.onerror = function () { toast('Не удалось сохранить запись.'); };
+    fr.readAsDataURL(blob);
+  };
+  _voiceRec = rec;
+  ui.rec = { startedAt: rec.startedAt, threadId: rec.threadId };
+  mr.start();
+  rec.timer = setInterval(function () {
+    const el = $('#rec-time');
+    if (el) el.textContent = fmtDur(Math.round((Date.now() - rec.startedAt) / 1000));
+  }, 250);
+  const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
+}
+function stopVoiceRec(cancel) {
+  const r = _voiceRec; if (!r) return;
+  _voiceRec = null;
+  r.cancelled = !!cancel;
+  if (r.timer) { clearInterval(r.timer); r.timer = null; }
+  try { if (r.recorder && r.recorder.state !== 'inactive') r.recorder.stop(); } catch (e) { /* ignore */ }
+  try { (r.stream.getTracks() || []).forEach(t => t.stop()); } catch (e) { /* ignore */ }
+  ui.rec = null;
+  const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
+}
 function syncStoryTimer() {
   clearStoryTimer();
   if (!ui.modal || ui.modal.type !== 'story') return;
@@ -330,6 +381,17 @@ const ACTIONS = {
     ui.attach = null;
     const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
   },
+  'msg-record'() {
+    if (_voiceRec) { stopVoiceRec(false); return; }
+    if (ui.voice) ui.voice = null;
+    startVoiceRec();
+  },
+  'msg-rec-stop'() { stopVoiceRec(false); },
+  'msg-rec-cancel'() { stopVoiceRec(true); },
+  'msg-drop-voice'() {
+    ui.voice = null;
+    const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
+  },
   'msg-drop-ref'() {
     ui.msgRef = null;
     const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
@@ -343,7 +405,7 @@ const ACTIONS = {
     const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
     const m = t.messages.find(x => x.id === el.dataset.id); if (!m) return;
     const sender = userById(m.from);
-    ui.replyTo = { threadId: t.id, id: m.id, name: sender.name, text: m.text || (m.image ? 'Фото' : 'Вложение') };
+    ui.replyTo = { threadId: t.id, id: m.id, name: sender.name, text: m.text || (m.image ? 'Фото' : (m.audio ? 'Голосовое сообщение' : 'Вложение')) };
     const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
     const mi = $('#msg-input'); if (mi) { try { mi.focus(); } catch (e) { /* ignore */ } }
   },
