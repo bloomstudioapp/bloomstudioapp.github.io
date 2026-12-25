@@ -3,6 +3,9 @@
 
 function profileView() {
   const me = viewer();
+  if (state.currentUserId && Backend.mode === 'supabase' && !state.users.length) {
+    return '<div class="container"><div class="card" style="padding:44px 24px;text-align:center"><strong>Загружаем профиль…</strong><p class="small muted" style="margin-top:6px">Секунду, догружаем данные из облака.</p></div></div>';
+  }
   const uidp = (ui.param && state.users.some(u => u.id === ui.param)) ? ui.param : (me.id || (state.users[0] && state.users[0].id) || '');
   const u = userById(uidp), own = !!me.id && u.id === me.id;
   if (ui.profileFor !== u.id) { ui.profileFor = u.id; ui.profileTab = null; }
