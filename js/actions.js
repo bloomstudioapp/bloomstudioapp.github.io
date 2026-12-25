@@ -4,7 +4,7 @@
 state = (Backend.mode === 'demo') ? loadState() : emptyState();
 
 const PROFILE_TABS = ['posts', 'portfolio', 'shop', 'reviews', 'awards', 'passports', 'whispers', 'gifts', 'saved', 'stats'];
-const EXPLORE_TABS = ['works', 'authors', 'shop', 'themes'];
+const EXPLORE_TABS = ['works', 'authors', 'shop', 'themes', 'ideas'];
 const SHOP_TABS = ['products', 'services', 'wishes', 'pools', 'barter', 'auctions', 'orders'];
 const GUEST_VIEWS = ['home', 'explore', 'shop', 'profile', 'help'];
 const VIEW_TITLES = { home: 'Лента', explore: 'Обзор', create: 'Создать', shop: 'Магазин', messages: 'Сообщения', profile: 'Профиль', notifications: 'Уведомления', settings: 'Настройки', help: 'Помощь' };
@@ -12,7 +12,7 @@ const VIEW_TITLES = { home: 'Лента', explore: 'Обзор', create: 'Соз
 const ui = {
   view: 'home', param: null,
   authMode: 'login', recovering: false,
-  exploreTab: 'works', exploreQuery: '', exploreCat: 'Все',
+  exploreTab: 'works', exploreQuery: '', exploreCat: 'Все', ideas: null, ideasCat: 'Все',
   shopTab: 'products', shopCat: 'Все',
   createTab: 'post', pending: [],
   profileFor: null, profileTab: null,
@@ -102,6 +102,7 @@ function applyRoute() {
   ui.view = view; ui.param = param;
   if (typeof stopVoicePlayback === 'function') stopVoicePlayback();
   if (typeof closeVideoNote === 'function') closeVideoNote();
+  if (typeof closeCircleViewer === 'function') closeCircleViewer();
   if (view !== 'messages') { ui.msgQuery = ''; ui.emojiOpen = false; }
   else if (!param) ui.emojiOpen = false;
   if (ui.typing && (view !== 'messages' || ui.typing.threadId !== param)) ui.typing = null;
@@ -125,6 +126,7 @@ function handleNav(path) {
     return;
   }
   if (ui.modal && ui.modal.type === 'video-note' && typeof closeVideoNote === 'function') closeVideoNote();
+  if (typeof closeCircleViewer === 'function') closeCircleViewer();
   if (typeof stopVoicePlayback === 'function') stopVoicePlayback();
   ui.modal = null; ui.pending = []; ui.attach = null; ui.voice = null; ui.msgRef = null; ui.replyTo = null; ui.reviewOrder = null; ui.ratingSel = 0;
   if (ui.rec && typeof stopVoiceRec === 'function') stopVoiceRec(true);
@@ -231,6 +233,7 @@ function renderModal() {
   else if (m.type === 'follows') html = followsModalHTML(m);
   else if (m.type === 'chat-theme') html = chatThemeModalHTML(m);
   else if (m.type === 'video-note') html = videoNoteModalHTML(m);
+  else if (m.type === 'circle-view') html = circleViewModalHTML(m);
   else if (m.type === 'palette') html = paletteModalHTML();
   else if (m.type === 'edit-product') html = editProductModalHTML(m.id);
   else if (m.type === 'edit-service') html = editServiceModalHTML(m.id);
@@ -243,6 +246,8 @@ function renderModal() {
   document.body.style.overflow = 'hidden';
   if (m.type === 'story') {
     root.innerHTML = '<div class="modal-backdrop" data-action="backdrop">' + html + '</div>';
+  } else if (m.type === 'circle-view') {
+    root.innerHTML = '<div class="modal-backdrop circle-backdrop" data-action="backdrop">' + html + '</div>';
   } else if (m.type === 'palette') {
     root.innerHTML = '<div class="modal-backdrop" data-action="backdrop"><div class="modal palette-modal" role="dialog" aria-modal="true" aria-label="Командная строка" tabindex="-1">' + html + '</div></div>';
   } else {
@@ -266,6 +271,7 @@ function closeModal() {
   ui.modal = null; ui.pending = []; ui.attach = null; ui.voice = null; ui.msgRef = null;
   if (ui.rec && typeof stopVoiceRec === 'function') stopVoiceRec(true);
   if (wasVideoNote && typeof closeVideoNote === 'function') closeVideoNote();
+  if (typeof closeCircleViewer === 'function') closeCircleViewer();
   if (typeof clearStoryTimer === 'function') clearStoryTimer();
   if (wasOnboarding) { state.settings.onboarded = true; save(); setTimeout(function () { if (typeof maybeShowNotifPrompt === 'function') maybeShowNotifPrompt(); }, 500); }
   renderModal();
