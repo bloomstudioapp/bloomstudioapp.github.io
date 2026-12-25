@@ -1,6 +1,6 @@
 /* Bloom Studio — service worker: офлайн-оболочка сайта.
    Кэширует только файлы своего origin; запросы к Supabase идут только через сеть. */
-const CACHE = 'bloom-studio-shell-v7';
+const CACHE = 'bloom-studio-shell-v8';
 const SHELL = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const SHELL = [
   './js/db.js',
   './js/actions.js',
   './js/handlers.js',
+  './js/extras.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
