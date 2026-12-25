@@ -127,6 +127,7 @@ function editProductModalHTML(id) {
       '<div class="form-row"><div class="field"><label for="eprod-price">Цена, ₽<span class="req" aria-hidden="true">*</span></label><input id="eprod-price" type="number" min="1" step="1" inputmode="numeric" value="' + p.price + '" aria-required="true"></div>' +
       '<div class="field"><label for="eprod-cat">Категория</label><select id="eprod-cat">' + cats.map(c => '<option' + (c === p.category ? ' selected' : '') + '>' + c + '</option>').join('') + '</select></div></div>' +
       '<div class="field"><label for="eprod-desc">Описание</label><textarea id="eprod-desc" maxlength="600">' + esc(p.desc || '') + '</textarea></div>' +
+      '<label class="check-line"><input type="checkbox" id="eprod-secret"' + (p.secret ? ' checked' : '') + '> <span>' + icon('bag') + ' Сюрприз: скрывать фото до открытия</span></label>' +
       '<p class="form-error" id="eprod-error" role="alert"></p>' +
       '<div class="form-actions"><button class="btn primary" type="submit">Сохранить</button><button class="btn ghost" type="button" data-action="close-modal">Отмена</button></div>' +
     '</form></div>';
@@ -142,6 +143,7 @@ function editServiceModalHTML(id) {
       '<div class="form-row"><div class="field"><label for="eserv-from">Цена от, ₽<span class="req" aria-hidden="true">*</span></label><input id="eserv-from" type="number" min="1" step="1" inputmode="numeric" value="' + s.priceFrom + '" aria-required="true"></div>' +
       '<div class="field"><label for="eserv-to">Цена до, ₽</label><input id="eserv-to" type="number" min="1" step="1" inputmode="numeric" value="' + (s.priceTo || '') + '"></div></div>' +
       '<div class="field"><label for="eserv-term">Сроки выполнения</label><input id="eserv-term" type="text" value="' + esc(s.term || '') + '" maxlength="40"></div>' +
+      '<label class="check-line"><input type="checkbox" id="eserv-secret"' + (s.secret ? ' checked' : '') + '> <span>' + icon('bag') + ' Сюрприз: скрывать примеры до открытия</span></label>' +
       '<p class="form-error" id="eserv-error" role="alert"></p>' +
       '<div class="form-actions"><button class="btn primary" type="submit">Сохранить</button><button class="btn ghost" type="button" data-action="close-modal">Отмена</button></div>' +
     '</form></div>';
