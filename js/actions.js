@@ -143,6 +143,7 @@ function render(opts) {
   if (!app) return;
   if (typeof ensureExtrasData === 'function') ensureExtrasData();
   document.body.classList.toggle('chat-fullscreen', ui.view === 'messages' && !!ui.param);
+  if (state.currentUserId && typeof ensureCallChannel === 'function') { try { ensureCallChannel(); } catch (e) { /* ignore */ } }
   if (ui.view === 'auth') {
     app.innerHTML = authView();
     document.body.classList.add('auth-mode');
