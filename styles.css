@@ -1383,3 +1383,47 @@ body.chat-fullscreen .msg-layout.has-thread{z-index:90!important}
 .idea-prompt{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .idea-prompt input{flex:1;min-width:200px;padding:11px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);font:inherit}
 .idea-prompt input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+
+/* v195: animated auth, call overlay, app update banner */
+.auth-stage{position:relative;overflow:hidden;min-height:100vh;isolation:isolate;background:linear-gradient(145deg,#f7f1ea 0%,#eef0ff 48%,#f6e9f1 100%)}
+.auth-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.auth-bg span{position:absolute;border-radius:50%;filter:blur(46px);opacity:.55;animation:authFloat 14s ease-in-out infinite}
+.auth-bg .b1{width:360px;height:360px;left:-90px;top:-80px;background:#ff8fb3;animation-delay:-2s}
+.auth-bg .b2{width:420px;height:420px;right:-120px;top:12%;background:#8fb4ff;animation-delay:-6s}
+.auth-bg .b3{width:300px;height:300px;left:8%;bottom:-100px;background:#ffd18f;animation-delay:-9s}
+.auth-bg .b4{width:260px;height:260px;right:12%;bottom:-60px;background:#b99cff;animation-delay:-4s}
+.auth-stage .auth-wrap{position:relative;z-index:1;min-height:100vh;background:transparent}
+.auth-stage .auth-side{background:linear-gradient(135deg,rgba(224,85,127,.92),rgba(126,92,255,.9));position:relative;overflow:hidden}
+.auth-stage .auth-side:after{content:"";position:absolute;inset:-40%;background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.28),transparent 45%),radial-gradient(circle at 75% 70%,rgba(255,255,255,.18),transparent 40%);animation:authSpin 22s linear infinite;pointer-events:none}
+.auth-stage .auth-side>*{position:relative;z-index:1}
+.auth-stage .auth-card{animation:authCardIn .65s cubic-bezier(.22,.9,.3,1) both;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);background:rgba(255,255,255,.86)}
+.auth-stage .auth-card .logo-mark{animation:authLogoIn .8s cubic-bezier(.22,1.2,.3,1) both}
+.auth-stage .auth-card .field{animation:authFieldIn .5s ease both}
+.auth-stage .auth-card .field:nth-of-type(2){animation-delay:.08s}
+.auth-stage .auth-card .field:nth-of-type(3){animation-delay:.16s}
+.auth-stage .auth-card .field:nth-of-type(4){animation-delay:.24s}
+.auth-stage .auth-card .field input{transition:border-color .2s ease,box-shadow .2s ease,background .2s ease}
+@keyframes authFloat{0%,100%{transform:translate3d(0,0,0) scale(1)}33%{transform:translate3d(34px,-28px,0) scale(1.08)}66%{transform:translate3d(-24px,22px,0) scale(.94)}}
+@keyframes authSpin{to{transform:rotate(360deg)}}
+@keyframes authCardIn{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes authLogoIn{from{opacity:0;transform:rotate(-35deg) scale(.4)}to{opacity:1;transform:none}}
+@keyframes authFieldIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.app-update-banner{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:220;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);padding:10px 14px;border-radius:16px;background:#1f2433;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.28);font-size:13.5px;font-weight:600}
+.app-update-banner .btn{padding:7px 12px}
+.call-overlay{position:fixed;inset:0;z-index:230;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(10,12,22,.82)}
+.call-card{width:min(460px,100%);border-radius:24px;background:#121522;color:#fff;padding:18px;display:flex;flex-direction:column;gap:14px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.call-top{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.call-top strong{font-size:18px}
+.call-top span{font-size:13px;color:rgba(255,255,255,.72)}
+.call-videos{position:relative;display:flex;flex-direction:column;gap:10px;align-items:center}
+.call-videos video{width:100%;max-height:56vh;border-radius:18px;background:#000;object-fit:cover;display:block}
+.call-videos #call-local{position:absolute;right:10px;bottom:10px;width:104px;height:136px;border-radius:14px;border:2px solid rgba(255,255,255,.35);box-shadow:0 8px 24px rgba(0,0,0,.35);object-fit:cover;background:#000}
+.call-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.call-btn{width:52px;height:52px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:#fff;background:rgba(255,255,255,.16);transition:transform .15s ease,background .2s ease}
+.call-btn .ic{width:22px;height:22px}
+.call-btn:active{transform:scale(.93)}
+.call-btn.accept{background:#25b36b}
+.call-btn.reject,.call-btn.hangup{background:#e0485a}
+.call-btn.hangup .ic{transform:rotate(135deg)}
+.call-btn.ghost{background:rgba(255,255,255,.12)}
+@media (max-width:720px){.auth-stage .auth-side{display:none}.auth-stage .auth-main{padding:24px 16px}.call-card{padding:14px}.call-videos video{max-height:50vh}}
