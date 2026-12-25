@@ -259,3 +259,47 @@ function achievementsFor(u) {
   ];
 }
 function achievementsCount(u) { return achievementsFor(u).filter(a => a.got).length; }
+
+/* ---------- Новогоднее оформление ---------- */
+function newYearOn() { return !(state && state.settings && state.settings.newyear === false); }
+function nyGarlandHTML() {
+  let bulbs = '';
+  for (let i = 0; i < 10; i++) bulbs += '<i style="--i:' + i + '"></i>';
+  return '<div class="ny-garland" aria-hidden="true">' + bulbs + '</div>';
+}
+function nySnowHTML() {
+  let flakes = '';
+  for (let i = 0; i < 14; i++) {
+    const left = (i * 37 + 5) % 100, dur = 9 + (i % 5) * 2.2, delay = -(i * 1.7), size = 4 + (i % 3) * 2;
+    flakes += '<i style="left:' + left + '%;width:' + size + 'px;height:' + size + 'px;animation-duration:' + dur.toFixed(1) + 's;animation-delay:' + delay.toFixed(1) + 's"></i>';
+  }
+  return '<div class="ny-snowfield" aria-hidden="true">' + flakes + '</div>';
+}
+function nyBannerHTML() {
+  return '<div class="ny-banner"><span class="ny-star">' + icon('sparkle') + '</span><div><strong>С Новым годом!</strong>' +
+    '<span>Пусть год будет светлым, тёплым и творческим. Спасибо, что вы с Bloom Studio.</span></div></div>';
+}
+
+/* ---------- уведомления о новых сообщениях и уведомлениях ---------- */
+function showBrowserNotification(title, body, link) {
+  try {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    if (state && state.settings && state.settings.browserNotif === false) return;
+    const n = new Notification(title, { body: body, icon: './icons/icon-192.png', tag: 'bloom-' + (link || 'notif') });
+    n.onclick = function () { try { window.focus(); if (link) go(link); n.close(); } catch (e) { /* ignore */ } };
+  } catch (e) { /* ignore */ }
+}
+function announceIncoming(msgs, notifs) {
+  if (msgs && msgs.length) {
+    const last = msgs[msgs.length - 1];
+    const u = userById(last.m.from);
+    const preview = last.m.text ? String(last.m.text).slice(0, 90) : (last.m.image ? 'Фото' : last.m.audio ? 'Голосовое сообщение' : 'Сообщение');
+    const title = msgs.length > 1 ? (msgs.length + ' новых сообщения от ' + u.name) : ('Новое сообщение от ' + u.name);
+    try { toast(title + ': ' + preview); } catch (e) { /* ignore */ }
+    if (!state.settings.notif || state.settings.notif.messages !== false) showBrowserNotification(title, u.name + ': ' + preview, 'messages/' + last.t.id);
+  } else if (notifs && notifs.length) {
+    const n = notifs[notifs.length - 1];
+    try { toast(n.text || 'Новое уведомление'); } catch (e) { /* ignore */ }
+    showBrowserNotification('Bloom Studio', n.text || 'Новое уведомление', n.link || '');
+  }
+}
