@@ -177,11 +177,18 @@ function voiceBars(seed, n) {
 function voiceMsgHTML(m, t) {
   const dur = m.audioDur || 0;
   const bars = voiceBars(m.id || m.audio || 'v', 28).map(h => '<i style="height:' + h + '%"></i>').join('');
-  return '<div class="bubble media voice-bubble"><button class="voice-play" type="button" data-action="voice-toggle" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Воспроизвести голосовое сообщение, ' + fmtDur(dur) + '"><span class="vp-ic">' + icon('play') + '</span><span class="vp-bars" aria-hidden="true">' + bars + '</span><span class="vp-dur">' + fmtDur(dur) + '</span></button></div>';
+  const sp = getMediaSpeed('bloom-voice-speed', 1);
+  return '<div class="bubble media voice-bubble"><button class="voice-play" type="button" data-action="voice-toggle" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Воспроизвести голосовое сообщение, ' + fmtDur(dur) + '"><span class="vp-ic">' + icon('play') + '</span><span class="vp-bars" aria-hidden="true">' + bars + '</span><span class="vp-dur">' + fmtDur(dur) + '</span></button><button class="voice-speed" type="button" data-action="voice-speed" aria-label="Скорость голосовых: ' + fmtSpeed(sp) + '" title="Скорость воспроизведения">' + fmtSpeed(sp) + '</button></div>';
 }
 function circleVideoHTML(m, t) {
   const dur = m.videoDur || 0;
-  return '<button class="circle-msg' + (ui.playingCircle === m.id ? ' playing' : '') + '" type="button" data-action="circle-toggle" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Видеосообщение, ' + fmtDur(dur) + '"><video src="' + esc(m.video) + '" playsinline preload="metadata"></video><span class="cv-play" aria-hidden="true">' + icon('play') + '</span><span class="cv-pause" aria-hidden="true">' + icon('pause') + '</span><span class="cv-dur">' + fmtDur(dur) + '</span></button>';
+  const sp = getMediaSpeed('bloom-circle-speed', 1);
+  return '<div class="circle-box"><button class="circle-msg' + (ui.playingCircle === m.id ? ' playing' : '') + '" type="button" data-action="circle-toggle" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Видеосообщение, ' + fmtDur(dur) + '">' +
+    '<video src="' + esc(m.video) + '" playsinline preload="metadata"></video>' +
+    '<span class="cv-play" aria-hidden="true">' + icon('play') + '</span>' +
+    '<span class="cv-pause" aria-hidden="true">' + icon('pause') + '</span>' +
+    '<span class="cv-dur">' + fmtDur(dur) + '</span>' +
+  '</button><button class="circle-speed" type="button" data-action="circle-speed" aria-label="Скорость кружков: ' + fmtSpeed(sp) + '" title="Скорость воспроизведения">' + fmtSpeed(sp) + '</button></div>';
 }
 function emojiPanelHTML() {
   if (!ui.emojiOpen) return '';
