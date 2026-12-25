@@ -1406,6 +1406,50 @@ body.chat-fullscreen .msg-layout.has-thread{z-index:90!important}
 .idea-prompt{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .idea-prompt input{flex:1;min-width:200px;padding:11px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);font:inherit}
 .idea-prompt input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+
+/* v195: animated auth, call overlay, app update banner */
+.auth-stage{position:relative;overflow:hidden;min-height:100vh;isolation:isolate;background:linear-gradient(145deg,#f7f1ea 0%,#eef0ff 48%,#f6e9f1 100%)}
+.auth-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.auth-bg span{position:absolute;border-radius:50%;filter:blur(46px);opacity:.55;animation:authFloat 14s ease-in-out infinite}
+.auth-bg .b1{width:360px;height:360px;left:-90px;top:-80px;background:#ff8fb3;animation-delay:-2s}
+.auth-bg .b2{width:420px;height:420px;right:-120px;top:12%;background:#8fb4ff;animation-delay:-6s}
+.auth-bg .b3{width:300px;height:300px;left:8%;bottom:-100px;background:#ffd18f;animation-delay:-9s}
+.auth-bg .b4{width:260px;height:260px;right:12%;bottom:-60px;background:#b99cff;animation-delay:-4s}
+.auth-stage .auth-wrap{position:relative;z-index:1;min-height:100vh;background:transparent}
+.auth-stage .auth-side{background:linear-gradient(135deg,rgba(224,85,127,.92),rgba(126,92,255,.9));position:relative;overflow:hidden}
+.auth-stage .auth-side:after{content:"";position:absolute;inset:-40%;background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.28),transparent 45%),radial-gradient(circle at 75% 70%,rgba(255,255,255,.18),transparent 40%);animation:authSpin 22s linear infinite;pointer-events:none}
+.auth-stage .auth-side>*{position:relative;z-index:1}
+.auth-stage .auth-card{animation:authCardIn .65s cubic-bezier(.22,.9,.3,1) both;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);background:rgba(255,255,255,.86)}
+.auth-stage .auth-card .logo-mark{animation:authLogoIn .8s cubic-bezier(.22,1.2,.3,1) both}
+.auth-stage .auth-card .field{animation:authFieldIn .5s ease both}
+.auth-stage .auth-card .field:nth-of-type(2){animation-delay:.08s}
+.auth-stage .auth-card .field:nth-of-type(3){animation-delay:.16s}
+.auth-stage .auth-card .field:nth-of-type(4){animation-delay:.24s}
+.auth-stage .auth-card .field input{transition:border-color .2s ease,box-shadow .2s ease,background .2s ease}
+@keyframes authFloat{0%,100%{transform:translate3d(0,0,0) scale(1)}33%{transform:translate3d(34px,-28px,0) scale(1.08)}66%{transform:translate3d(-24px,22px,0) scale(.94)}}
+@keyframes authSpin{to{transform:rotate(360deg)}}
+@keyframes authCardIn{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes authLogoIn{from{opacity:0;transform:rotate(-35deg) scale(.4)}to{opacity:1;transform:none}}
+@keyframes authFieldIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.app-update-banner{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:220;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);padding:10px 14px;border-radius:16px;background:#1f2433;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.28);font-size:13.5px;font-weight:600}
+.app-update-banner .btn{padding:7px 12px}
+.call-overlay{position:fixed;inset:0;z-index:230;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(10,12,22,.82)}
+.call-card{width:min(460px,100%);border-radius:24px;background:#121522;color:#fff;padding:18px;display:flex;flex-direction:column;gap:14px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.call-top{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.call-top strong{font-size:18px}
+.call-top span{font-size:13px;color:rgba(255,255,255,.72)}
+.call-videos{position:relative;display:flex;flex-direction:column;gap:10px;align-items:center}
+.call-videos video{width:100%;max-height:56vh;border-radius:18px;background:#000;object-fit:cover;display:block}
+.call-videos #call-local{position:absolute;right:10px;bottom:10px;width:104px;height:136px;border-radius:14px;border:2px solid rgba(255,255,255,.35);box-shadow:0 8px 24px rgba(0,0,0,.35);object-fit:cover;background:#000}
+.call-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.call-btn{width:52px;height:52px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:#fff;background:rgba(255,255,255,.16);transition:transform .15s ease,background .2s ease}
+.call-btn .ic{width:22px;height:22px}
+.call-btn:active{transform:scale(.93)}
+.call-btn.accept{background:#25b36b}
+.call-btn.reject,.call-btn.hangup{background:#e0485a}
+.call-btn.hangup .ic{transform:rotate(135deg)}
+.call-btn.ghost{background:rgba(255,255,255,.12)}
+@media (max-width:720px){.auth-stage .auth-side{display:none}.auth-stage .auth-main{padding:24px 16px}.call-card{padding:14px}.call-videos video{max-height:50vh}}
 </style>
 </head>
 <body>
@@ -1462,6 +1506,7 @@ body.chat-fullscreen .msg-layout.has-thread{z-index:90!important}
   <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="12.5" height="12" rx="2.5" /><path d="m15.5 10.5 5-3v9l-5-3z" /></symbol>
   <symbol id="i-flash" viewBox="0 0 24 24"><path d="M13.5 2.5 5 13.5h6L10.5 21.5 19 10.5h-6z" /></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.35-5.65" /><path d="M20 4v5h-5" /></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 3.5h4l1.8 4.5-2.3 1.7a12.5 12.5 0 0 0 5.8 5.8l1.7-2.3 4.5 1.8v4c0 .8-.8 1.5-1.7 1.3C10.5 19.4 4.6 13.5 3.7 5.2 3.5 4.3 4.2 3.5 5 3.5z" /></symbol>
 </svg>
 
 <div id="app"></div>
@@ -2522,7 +2567,9 @@ function authView() {
   const errNote = Backend.remoteError ? '<p class="form-error show" role="alert">' + esc(Backend.remoteError) + '</p>' : '';
 
   return '' +
-    '<div class="auth-wrap">' +
+    '<div class="auth-stage">' +
+      '<div class="auth-bg" aria-hidden="true"><span class="b1"></span><span class="b2"></span><span class="b3"></span><span class="b4"></span></div>' +
+      '<div class="auth-wrap">' +
       '<div class="auth-side">' +
         '<a class="brand" href="#/auth"><span class="logo-mark">B.</span><span class="brand-text"><strong>Bloom Studio</strong><span>творческая платформа</span></span></a>' +
         '<div class="auth-hero"><h1>Твори.<br>Делись.<br><em>Развивайся.</em></h1><p>Единое пространство для творчества, общения, портфолио и дела — от первой работы до собственного заказа.</p></div>' +
@@ -2541,6 +2588,7 @@ function authView() {
         (!isRec ? '<p class="auth-alt">' + (isReg ? 'Уже есть аккаунт?' : 'Впервые здесь?') + ' <button class="link" type="button" data-action="auth-mode" data-mode="' + (isReg ? 'login' : 'register') + '">' + (isReg ? 'Войти' : 'Создать аккаунт') + '</button></p>' : '') +
         extra +
       '</div></div>' +
+      '</div>' +
     '</div>';
 }
 
@@ -3299,6 +3347,8 @@ function chatPaneHTML(t) {
       '<button class="icon-btn plain chat-back" type="button" data-nav="messages" aria-label="К списку диалогов">' + icon('arrow-left') + '</button>' +
       avatar(peer, 40) +
       '<div class="who"><strong>' + esc(peer.name) + '</strong><span id="chat-sub" data-handle="@' + esc(peer.handle) + '" aria-live="polite"' + (typingOn ? ' class="typing"' : '') + '>' + (typingOn ? 'печатает…' : '@' + esc(peer.handle)) + '</span></div>' +
+      '<button class="icon-btn plain" type="button" data-action="call-audio" data-thread="' + t.id + '" aria-label="Аудиозвонок" title="Аудиозвонок">' + icon('phone') + '</button>' +
+      '<button class="icon-btn plain" type="button" data-action="call-video" data-thread="' + t.id + '" aria-label="Видеозвонок" title="Видеозвонок">' + icon('video') + '</button>' +
       '<button class="icon-btn plain" type="button" data-action="open-chat-theme" aria-label="Обои чата" title="Обои чата">' + icon('image') + '</button>' +
       '<button class="icon-btn plain" type="button" data-nav="profile/' + peer.id + '" aria-label="Открыть профиль: ' + esc(peer.name) + '" title="Профиль">' + icon('user') + '</button>' +
       '<details class="chat-menu"><summary class="icon-btn plain" aria-label="Настройки чата" title="Настройки чата">' + icon('more') + '</summary>' +
@@ -3991,8 +4041,8 @@ function settingsView() {
           '</div>' +
         '</section>' +
         '<section class="card settings-card"><h2>' + icon('cloud') + 'Приложение</h2>' +
-          '<p class="hint">Bloom Studio можно установить на телефон или компьютер как приложение: оно откроется в отдельном окне и будет работать при слабой сети.</p>' +
-          '<div class="settings-actions"><button class="btn ghost sm" type="button" data-action="install-app">Установить приложение</button></div>' +
+          '<p class="hint">Bloom Studio можно установить на телефон или компьютер как приложение: оно откроется в отдельном окне и будет работать при слабой сети. Обновления проверяются автоматически при запуске и возвращении в приложение; когда выйдет новая версия, появится кнопка «Обновить».</p>' +
+          '<div class="settings-actions"><button class="btn ghost sm" type="button" data-action="install-app">Установить приложение</button><button class="btn ghost sm" type="button" data-action="check-update">Проверить обновления</button></div>' +
         '</section>' +
         '<section class="card settings-card"><h2>' + icon('help') + 'Помощь</h2>' +
           '<p class="hint">Как оформить заказ, что делать без интернета, правила сообщества и горячие клавиши.</p>' +
@@ -5331,6 +5381,7 @@ function render(opts) {
   if (!app) return;
   if (typeof ensureExtrasData === 'function') ensureExtrasData();
   document.body.classList.toggle('chat-fullscreen', ui.view === 'messages' && !!ui.param);
+  if (state.currentUserId && typeof ensureCallChannel === 'function') { try { ensureCallChannel(); } catch (e) { /* ignore */ } }
   if (ui.view === 'auth') {
     app.innerHTML = authView();
     document.body.classList.add('auth-mode');
@@ -7090,7 +7141,18 @@ const ACTIONS = {
     if (typeof refreshPushStatusUI === 'function') setTimeout(refreshPushStatusUI, 300);
   },
 
-  /* PWA: установка приложения */
+  /* PWA: установка и обновление приложения */
+  'check-update'() { return checkAppUpdate(true); },
+  'call-audio'(el) {
+    const t = state.threads.find(x => x.id === (el.dataset.thread || ui.param));
+    const peer = t ? threadPeer(t) : null;
+    if (peer && typeof startCall === 'function') startCall(peer.id, false);
+  },
+  'call-video'(el) {
+    const t = state.threads.find(x => x.id === (el.dataset.thread || ui.param));
+    const peer = t ? threadPeer(t) : null;
+    if (peer && typeof startCall === 'function') startCall(peer.id, true);
+  },
   'install-app'() {
     const p = window.__bloomInstallPrompt;
     if (p && typeof p.prompt === 'function') { try { p.prompt(); } catch (e) { /* ignore */ } return; }
@@ -7714,10 +7776,73 @@ window.addEventListener('scroll', function () {
   });
 }, { passive: true });
 
-/* ---------- PWA: service worker и установка приложения ---------- */
+/* ---------- PWA: service worker, автообновление и установка приложения ---------- */
+let _swReg = null;
+let _swWaiting = null;
+let _swReloading = false;
+
+function hideUpdateBanner() {
+  const el = document.getElementById('app-update-banner');
+  if (el && el.parentNode) el.parentNode.removeChild(el);
+}
+function showUpdateBanner() {
+  if (document.getElementById('app-update-banner')) return;
+  const el = document.createElement('div');
+  el.id = 'app-update-banner';
+  el.className = 'app-update-banner';
+  el.setAttribute('role', 'status');
+  el.innerHTML = '<span>Доступно обновление приложения</span>' +
+    '<button type="button" class="btn primary sm" data-app-update="now">Обновить</button>' +
+    '<button type="button" class="btn ghost sm" data-app-update="later">Позже</button>';
+  document.body.appendChild(el);
+  el.addEventListener('click', function (e) {
+    const b = e.target && e.target.closest ? e.target.closest('[data-app-update]') : null;
+    if (!b) return;
+    if (b.dataset.appUpdate === 'later') { hideUpdateBanner(); return; }
+    applyAppUpdate();
+  });
+}
+function applyAppUpdate() {
+  try {
+    if (_swWaiting) {
+      _swReloading = true;
+      _swWaiting.postMessage({ type: 'SKIP_WAITING' });
+      setTimeout(function () { if (_swReloading) { _swReloading = false; location.reload(); } }, 1200);
+      return;
+    }
+    if (_swReg) { _swReg.update().then(function () { location.reload(); }).catch(function () { location.reload(); }); return; }
+    location.reload();
+  } catch (e) { location.reload(); }
+}
+async function checkAppUpdate(manual) {
+  try {
+    if (_swReg && typeof _swReg.update === 'function') await _swReg.update();
+    if (_swReg && _swReg.waiting) { _swWaiting = _swReg.waiting; showUpdateBanner(); if (manual) toast('Найдено обновление — нажмите «Обновить» на баннере.'); return; }
+    if (manual) toast('У вас установлена последняя версия приложения.');
+  } catch (e) { if (manual) toast('Не удалось проверить обновления. Проверьте интернет.'); }
+}
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js').catch(function () { /* офлайн-режим не критичен */ });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      _swReg = reg;
+      if (reg.waiting) { _swWaiting = reg.waiting; showUpdateBanner(); }
+      reg.addEventListener('updatefound', function () {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', function () {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) { _swWaiting = nw; showUpdateBanner(); }
+        });
+      });
+      try { setInterval(function () { if (document.visibilityState === 'visible' && navigator.onLine) checkAppUpdate(false); }, 60000); } catch (e) { /* ignore */ }
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && navigator.onLine) checkAppUpdate(false); });
+      window.addEventListener('online', function () { checkAppUpdate(false); });
+      setTimeout(function () { checkAppUpdate(false); }, 4000);
+    }).catch(function () { /* офлайн-режим не критичен */ });
+    if (navigator.serviceWorker.addEventListener) {
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (_swReloading) { _swReloading = false; location.reload(); }
+      });
+    }
   });
 }
 window.__bloomInstallPrompt = null;
@@ -8874,6 +8999,292 @@ try { ensureExtrasData(); } catch (e) { /* ignore */ }
 
 
 
+</script>
+<script>/* Bloom Studio — аудио/видеозвонки 1-на-1 через WebRTC + Supabase Realtime broadcast */
+'use strict';
+
+let _callChannel = null;
+let _call = {};
+
+function callSupported() {
+  return !!(window.RTCPeerConnection && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+}
+function nativeNotify(title, body) {
+  try { if (window.AndroidBridge && typeof AndroidBridge.notify === 'function') AndroidBridge.notify(String(title || ''), String(body || '')); } catch (e) { /* ignore */ }
+}
+function ensureCallChannel() {
+  if (_callChannel) return _callChannel;
+  if (!Backend || Backend.mode !== 'supabase' || !Backend.client || !state.currentUserId) return null;
+  try {
+    const ch = Backend.client.channel('bloom-calls', { config: { broadcast: { self: false } } });
+    ch.on('broadcast', { event: 'call-signal' }, function (msg) {
+      try { handleCallSignal(msg && msg.payload ? msg.payload : msg); } catch (e) { /* ignore */ }
+    });
+    _callChannel = ch.subscribe();
+  } catch (e) { _callChannel = null; }
+  return _callChannel;
+}
+function callSendSignal(data) {
+  const ch = ensureCallChannel(); const me = meUser();
+  if (!ch || !me) return;
+  try {
+    ch.send({ type: 'broadcast', event: 'call-signal', payload: Object.assign({ from: me.id }, data || {}) });
+  } catch (e) { /* ignore */ }
+}
+function callOverlay() {
+  let root = document.getElementById('call-overlay');
+  if (root) return root;
+  root = document.createElement('div');
+  root.id = 'call-overlay';
+  root.className = 'call-overlay';
+  root.innerHTML = '<div class="call-card" role="dialog" aria-modal="true" aria-label="Звонок">' +
+    '<div class="call-top"><strong id="call-name">Звонок</strong><span id="call-status">Соединение…</span></div>' +
+    '<div class="call-videos"><video id="call-remote" autoplay playsinline></video><video id="call-local" autoplay playsinline muted></video></div>' +
+    '<div class="call-actions" id="call-actions"></div></div>';
+  root.addEventListener('click', function (e) {
+    const b = e.target && e.target.closest ? e.target.closest('[data-call-action]') : null;
+    if (!b) return;
+    const a = b.dataset.callAction;
+    if (a === 'accept') acceptCall();
+    else if (a === 'decline') declineCall();
+    else if (a === 'end') endCall(true, '');
+    else if (a === 'mute') toggleCallMute();
+    else if (a === 'video') toggleCallVideo();
+    else if (a === 'switch') switchCallCamera();
+  });
+  document.body.appendChild(root);
+  return root;
+}
+function callPeerName(id) {
+  try { const u = userById(id); return (u && u.name) || 'Пользователь'; } catch (e) { return 'Пользователь'; }
+}
+function updateCallUI(mode) {
+  const root = callOverlay();
+  const nameEl = document.getElementById('call-name');
+  const stEl = document.getElementById('call-status');
+  const actions = document.getElementById('call-actions');
+  const remote = document.getElementById('call-remote');
+  const local = document.getElementById('call-local');
+  if (nameEl) nameEl.textContent = callPeerName(_call.other) + (_call.video ? ' · видео' : ' · аудио');
+  if (stEl) stEl.textContent = _call.status || (mode === 'incoming' ? 'Входящий звонок' : mode === 'outgoing' ? 'Звоним…' : mode === 'connected' ? 'На связи' : 'Соединение…');
+  if (mode === 'incoming') {
+    root.classList.add('incoming');
+    if (remote) remote.style.display = 'none';
+    if (local) local.style.display = 'none';
+    if (actions) actions.innerHTML = '<button type="button" class="call-btn reject" data-call-action="decline" aria-label="Отклонить">' + icon('close') + '</button>' +
+      '<button type="button" class="call-btn accept" data-call-action="accept" aria-label="Принять">' + icon('phone') + '</button>';
+    return;
+  }
+  root.classList.remove('incoming');
+  if (remote) remote.style.display = _call.video ? '' : 'none';
+  if (local) local.style.display = _call.video ? '' : 'none';
+  if (actions) {
+    actions.innerHTML = '<button type="button" class="call-btn ghost" data-call-action="mute" aria-label="Микрофон">' + icon(_call.muted ? 'mic' : 'mic') + '</button>' +
+      (_call.video ? '<button type="button" class="call-btn ghost" data-call-action="video" aria-label="Камера">' + icon('video') + '</button>' : '') +
+      '<button type="button" class="call-btn ghost" data-call-action="switch" aria-label="Сменить камеру">' + icon('refresh') + '</button>' +
+      '<button type="button" class="call-btn hangup" data-call-action="end" aria-label="Завершить звонок">' + icon('phone') + '</button>';
+  }
+}
+function callSetStatus(text) {
+  _call.status = text;
+  const st = document.getElementById('call-status');
+  if (st) st.textContent = text;
+}
+function callStartTimer() {
+  if (_call.timer) clearInterval(_call.timer);
+  _call.startedAt = Date.now();
+  _call.timer = setInterval(function () {
+    const s = Math.floor((Date.now() - _call.startedAt) / 1000);
+    callSetStatus(fmtDur(s));
+  }, 1000);
+}
+function callLocalStream(stream) {
+  _call.stream = stream;
+  const local = document.getElementById('call-local');
+  if (local) { try { local.srcObject = stream; local.play().catch(function () { /* ignore */ }); } catch (e) { /* ignore */ } }
+}
+async function callGetMedia() {
+  if (_call.stream) return _call.stream;
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: true,
+    video: _call.video ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false
+  });
+  callLocalStream(stream);
+  return stream;
+}
+function callSetupPeer() {
+  if (_call.pc) return _call.pc;
+  const pc = new RTCPeerConnection({
+    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }]
+  });
+  _call.pc = pc;
+  _call.pendingIce = [];
+  if (_call.stream) _call.stream.getTracks().forEach(function (t) { try { pc.addTrack(t, _call.stream); } catch (e) { /* ignore */ } });
+  pc.onicecandidate = function (ev) {
+    if (ev.candidate) callSendSignal({ type: 'ice', callId: _call.callId, to: _call.other, candidate: ev.candidate });
+  };
+  pc.ontrack = function (ev) {
+    const remote = document.getElementById('call-remote');
+    if (!remote) return;
+    const [stream] = ev.streams && ev.streams.length ? ev.streams : [new MediaStream()];
+    if (!ev.streams || !ev.streams.length) stream.addTrack(ev.track);
+    remote.srcObject = stream;
+    try { remote.play().catch(function () { /* ignore */ }); } catch (e) { /* ignore */ }
+  };
+  pc.onconnectionstatechange = function () {
+    if (pc !== _call.pc) return;
+    if (pc.connectionState === 'connected') {
+      if (!_call.connected) { _call.connected = true; callSetStatus('На связи'); callStartTimer(); }
+    } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+      if (_call.connected) endCall(true, 'Связь потеряна');
+    }
+  };
+  return pc;
+}
+async function callFlushIce() {
+  if (!_call.pc || !_call.pc.remoteDescription) return;
+  const q = _call.pendingIce || []; _call.pendingIce = [];
+  for (let i = 0; i < q.length; i++) { try { await _call.pc.addIceCandidate(new RTCIceCandidate(q[i])); } catch (e) { /* ignore */ } }
+}
+async function callCreateOffer() {
+  try {
+    await callGetMedia();
+    const pc = callSetupPeer();
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    callSendSignal({ type: 'offer', callId: _call.callId, to: _call.other, video: _call.video, sdp: pc.localDescription });
+  } catch (e) { toast('Не удалось начать звонок: ' + ((e && e.message) || e)); endCall(true, 'Ошибка'); }
+}
+function startCall(peerId, video) {
+  if (!callSupported()) { toast('Звонки не поддерживаются на этом устройстве.'); return; }
+  if (!Backend || Backend.mode !== 'supabase' || !Backend.client) { toast('Звонки доступны после входа в облачный аккаунт.'); return; }
+  if (_call.callId) { toast('Вы уже разговариваете.'); return; }
+  if (!peerId || peerId === state.currentUserId) { toast('Нельзя позвонить самому себе.'); return; }
+  ensureCallChannel();
+  _call = { callId: uid('call'), other: peerId, role: 'caller', video: !!video, pc: null, stream: null, pendingIce: [], connected: false, muted: false, timeout: null };
+  updateCallUI('outgoing');
+  callSendSignal({ type: 'invite', callId: _call.callId, to: peerId, video: !!video });
+  const cid = _call.callId;
+  _call.timeout = setTimeout(function () {
+    if (_call.callId === cid && !_call.connected) { toast('Абонент не отвечает.'); endCall(true, ''); }
+  }, 40000);
+}
+function acceptCall() {
+  if (!_call.callId || _call.role !== 'callee') return;
+  callSetStatus('Соединение…');
+  try { _call.pc = null; } catch (e) { /* ignore */ }
+  callGetMedia().then(function () {
+    callSetupPeer();
+    callSendSignal({ type: 'accept', callId: _call.callId, to: _call.other });
+    updateCallUI('connecting');
+  }).catch(function (e) {
+    toast('Нет доступа к камере/микрофону: ' + ((e && e.message) || e));
+    declineCall();
+  });
+}
+function declineCall() {
+  if (!_call.callId) { endCall(false, ''); return; }
+  callSendSignal({ type: 'decline', callId: _call.callId, to: _call.other });
+  endCall(false, '');
+}
+function toggleCallMute() {
+  if (!_call.stream) return;
+  _call.muted = !_call.muted;
+  _call.stream.getAudioTracks().forEach(function (t) { t.enabled = !_call.muted; });
+  toast(_call.muted ? 'Микрофон выключен.' : 'Микрофон включён.');
+}
+function toggleCallVideo() {
+  if (!_call.stream) return;
+  const tracks = _call.stream.getVideoTracks();
+  if (!tracks.length) {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } }).then(function (vs) {
+      const vt = vs.getVideoTracks()[0]; if (!vt) return;
+      _call.stream.addTrack(vt);
+      if (_call.pc) { try { _call.pc.addTrack(vt, _call.stream); } catch (e) { /* ignore */ } }
+      _call.video = true; callLocalStream(_call.stream); updateCallUI('connecting');
+      toast('Камера включена. Для передачи видео собеседнику может потребоваться перезвонить.');
+    }).catch(function (e) { toast('Камера недоступна: ' + ((e && e.message) || e)); });
+    return;
+  }
+  const enabled = !tracks[0].enabled;
+  tracks.forEach(function (t) { t.enabled = enabled; });
+  toast(enabled ? 'Камера включена.' : 'Камера выключена.');
+}
+function switchCallCamera() {
+  if (!_call.stream) return;
+  const tracks = _call.stream.getVideoTracks(); if (!tracks.length) return;
+  const track = tracks[0];
+  const cur = track.getSettings ? (track.getSettings().facingMode || 'user') : 'user';
+  const next = cur === 'user' ? 'environment' : 'user';
+  try {
+    track.applyConstraints({ facingMode: next }).then(function () { toast(next === 'user' ? 'Фронтальная камера.' : 'Задняя камера.'); }).catch(function () { toast('Не удалось сменить камеру.'); });
+  } catch (e) { /* ignore */ }
+}
+function endCall(notify, message) {
+  const c = _call;
+  if (!c || !c.callId) { const ov = document.getElementById('call-overlay'); if (ov && ov.parentNode) ov.parentNode.removeChild(ov); _call = {}; return; }
+  if (notify && _callChannel) callSendSignal({ type: 'end', callId: c.callId, to: c.other });
+  if (c.timer) clearInterval(c.timer);
+  if (c.timeout) clearTimeout(c.timeout);
+  try { if (c.stream && c.stream.getTracks) c.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* ignore */ }
+  try { if (c.pc) { c.pc.onicecandidate = null; c.pc.ontrack = null; c.pc.onconnectionstatechange = null; c.pc.close(); } } catch (e) { /* ignore */ }
+  const ov = document.getElementById('call-overlay'); if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+  _call = {};
+  if (message) toast(message);
+}
+function handleCallSignal(p) {
+  if (!p || !p.from || p.from === state.currentUserId) return;
+  const me = state.currentUserId;
+  if (p.type === 'invite') {
+    if (p.to !== me || !p.callId) return;
+    if (_call.callId) { callSendSignal({ type: 'busy', callId: p.callId, to: p.from }); return; }
+    _call = { callId: p.callId, other: p.from, role: 'callee', video: !!p.video, pc: null, stream: null, pendingIce: [], connected: false, muted: false };
+    updateCallUI('incoming');
+    nativeNotify('Входящий звонок', callPeerName(p.from) + (p.video ? ' · видео' : ' · аудио'));
+    toast('Входящий звонок от ' + callPeerName(p.from));
+    return;
+  }
+  if (!_call.callId || p.callId !== _call.callId) return;
+  if (p.type === 'accept') {
+    if (_call.role !== 'caller' || _call.pc) return;
+    callCreateOffer();
+    return;
+  }
+  if (p.type === 'offer') {
+    if (_call.role !== 'callee') return;
+    (async function () {
+      try {
+        await callGetMedia();
+        const pc = callSetupPeer();
+        await pc.setRemoteDescription(new RTCSessionDescription(p.sdp));
+        await callFlushIce();
+        const ans = await pc.createAnswer();
+        await pc.setLocalDescription(ans);
+        callSendSignal({ type: 'answer', callId: _call.callId, to: _call.other, sdp: pc.localDescription });
+        updateCallUI('connecting');
+      } catch (e) { toast('Не удалось принять звонок.'); endCall(true, ''); }
+    })();
+    return;
+  }
+  if (p.type === 'answer') {
+    if (_call.role !== 'caller' || !_call.pc) return;
+    _call.pc.setRemoteDescription(new RTCSessionDescription(p.sdp)).then(callFlushIce).catch(function () { endCall(true, 'Ошибка соединения'); });
+    return;
+  }
+  if (p.type === 'ice') {
+    if (!p.candidate) return;
+    if (_call.pc && _call.pc.remoteDescription) { try { _call.pc.addIceCandidate(new RTCIceCandidate(p.candidate)).catch(function () {}); } catch (e) { /* ignore */ } }
+    else { (_call.pendingIce = _call.pendingIce || []).push(p.candidate); }
+    return;
+  }
+  if (p.type === 'decline') { endCall(false, callPeerName(_call.other) + ' отклонил звонок.'); return; }
+  if (p.type === 'busy') { endCall(false, callPeerName(_call.other) + ' сейчас разговаривает.'); return; }
+  if (p.type === 'end') { endCall(false, 'Звонок завершён.'); return; }
+}
+
+/* Канал для входящих звонков поднимается после входа в аккаунт */
+window.addEventListener('load', function () { setTimeout(function () { try { ensureCallChannel(); } catch (e) { /* ignore */ } }, 2500); });
+window.addEventListener('beforeunload', function () { try { if (_call.callId) endCall(true, ''); } catch (e) { /* ignore */ } });
 </script>
 </body>
 </html>
