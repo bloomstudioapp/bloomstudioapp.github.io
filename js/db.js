@@ -81,6 +81,7 @@ function applySnapshot(s) {
     id: p.id, name: p.name || 'Автор', handle: p.handle || 'author', tone: hashStr(p.id) % 8,
     bio: p.bio || '', dirs: Array.isArray(p.dirs) ? p.dirs : [], links: Array.isArray(p.links) ? p.links : [],
     avatar: p.avatar_url || null,
+    cover: p.cover_url || null,
     flags: (p.flags && typeof p.flags === 'object') ? p.flags : {},
     following: (followingBy[p.id] || []).map(f => f.following_id),
     saved: p.id === meId ? ((savedBy[meId] || []).map(x => x.post_id)) : [],
@@ -230,7 +231,11 @@ const Backend = {
           state.currentUserId = session.user.id;
           this.afterLogin().then(() => {
             if (ui.recovering) { ui.view = 'auth'; ui.authMode = 'recovery'; render(); }
-            else if (ui.view === 'auth') go('home');
+            else if (ui.view === 'auth') {
+              const raw = location.hash.replace(/^#\/?/, '');
+              if (!raw || raw === 'auth') go('home');
+              else { applyRoute(); render({ top: true }); }
+            }
             else { applyRoute(); render(); }
           }).catch(() => {});
         }
@@ -242,8 +247,12 @@ const Backend = {
       if (session && session.user) {
         state.currentUserId = session.user.id;
         try { const mc = localStorage.getItem('bloom-me-cache'); if (mc && !state.users.length) { const mu = JSON.parse(mc); if (mu && mu.id === session.user.id) state.users = [mu]; } } catch (e) { /* ignore */ }
-        /* сохранённый вход: сразу открываем приложение, данные догружаем в фоне */
-        if (ui.view === 'auth' && !ui.recovering) location.hash = '#/home';
+        /* сохранённый вход: сохраняем открытую страницу (например, вкладку профиля), данные догружаем в фоне */
+        if (ui.view === 'auth' && !ui.recovering) {
+          const raw = location.hash.replace(/^#\/?/, '');
+          if (!raw || raw === 'auth') location.hash = '#/home';
+          applyRoute();
+        }
         render();
         try { await this.afterLogin(); } catch (e) {
           this.remoteError = 'Нет связи с сервером. Вход сохранён — данные подгрузятся, когда появится интернет.';
@@ -667,6 +676,25 @@ async function dbRemoveAvatar() {
     if (res.error) throw new Error(translateDbError(res.error));
   }
   me.avatar = null; save();
+}
+
+async function dbUploadCover(dataUrl) {
+  const me = meUser(); if (!me) return null;
+  if (Backend.mode === 'supabase') {
+    const url = await uploadImage(dataUrl, 'covers');
+    const res = await Backend.client.from('profiles').update({ cover_url: url }).eq('id', me.id);
+    if (res.error) throw new Error(translateDbError(res.error));
+    me.cover = url; return url;
+  }
+  me.cover = dataUrl; save(); return dataUrl;
+}
+async function dbRemoveCover() {
+  const me = meUser(); if (!me) return;
+  if (Backend.mode === 'supabase') {
+    const res = await Backend.client.from('profiles').update({ cover_url: null }).eq('id', me.id);
+    if (res.error) throw new Error(translateDbError(res.error));
+  }
+  me.cover = null; save();
 }
 
 async function dbUpdateProfile(data) {
