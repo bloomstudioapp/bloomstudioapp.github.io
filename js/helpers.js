@@ -147,7 +147,7 @@ async function flushQueue() {
       const m = t && t.messages.find(mm => mm.id === item.msgId);
       if (!m || m.status !== 'queue') continue;
       try {
-        await Backend.sendMessageRemote(item.threadId, { text: m.text || '', image: m.image || null, ref: m.ref || null });
+        await Backend.sendMessageRemote(item.threadId, { text: m.text || '', image: m.image || null, voice: m.audio ? { data: m.audio, dur: m.audioDur || 0 } : null, ref: m.ref || null });
         m.status = 'sent'; n++;
       } catch (e) { left.push(item); }
     }
@@ -190,3 +190,50 @@ function compressImage(file, maxEdge, quality) {
     reader.readAsDataURL(file);
   });
 }
+
+/* ---------- длительность голосового сообщения ---------- */
+function fmtDur(sec) {
+  sec = Math.max(0, Math.round(Number(sec) || 0));
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+/* ---------- достижения пользователей ---------- */
+function achievementsFor(u) {
+  if (!u || !u.id) return [];
+  const id = u.id;
+  const posts = state.posts.filter(p => p.userId === id);
+  const works = state.works.filter(w => w.userId === id);
+  const prods = state.products.filter(p => p.userId === id);
+  const servs = state.services.filter(s => s.userId === id);
+  const followers = followersCount(id);
+  const likesPosts = posts.reduce((n, p) => n + (p.likes ? p.likes.length : 0), 0);
+  const revs = state.reviews.filter(r => r.sellerId === id);
+  const rating = revs.length ? revs.reduce((n, r) => n + r.rating, 0) / revs.length : 0;
+  const doneSeller = state.orders.filter(o => o.sellerId === id && o.status === 'completed').length;
+  const doneBuyer = state.orders.filter(o => o.buyerId === id && o.status === 'completed').length;
+  const reviewsLeft = state.reviews.filter(r => r.buyerId === id).length;
+  const msgs = state.threads.reduce((n, t) => n + t.messages.filter(m => m.from === id).length, 0);
+  const year = new Date().getFullYear();
+  const yl = {};
+  state.posts.forEach(p => { if (new Date(p.at).getFullYear() === year) yl[p.userId] = (yl[p.userId] || 0) + (p.likes ? p.likes.length : 0); });
+  let topId = null, topN = 0;
+  Object.keys(yl).forEach(k => { if (yl[k] > topN) { topN = yl[k]; topId = k; } });
+  const topAuthor = topId === id && topN > 0;
+  return [
+    { id: 'first-post', icon: 'sparkle', title: 'Первый автор', desc: 'Опубликовать первую работу в ленте', got: posts.length >= 1 },
+    { id: 'debut', icon: 'image', title: 'Дебют в портфолио', desc: 'Добавить первую работу в портфолио', got: works.length >= 1 },
+    { id: 'window', icon: 'bag', title: 'Открыта витрина', desc: 'Выставить товар или услугу', got: prods.length + servs.length >= 1 },
+    { id: 'author-year', icon: 'award', title: 'Автор года', desc: 'Больше всего лайков на публикациях за текущий год', got: topAuthor },
+    { id: 'popular', icon: 'users', title: 'Популярный автор', desc: '10 подписчиков', got: followers >= 10 },
+    { id: 'loved', icon: 'heart', title: 'Любимец публики', desc: '50 лайков на публикациях', got: likesPosts >= 50 },
+    { id: 'prolific', icon: 'layers', title: 'Мастер слова', desc: '10 публикаций в ленте', got: posts.length >= 10 },
+    { id: 'collection', icon: 'grid', title: 'Коллекционер', desc: '5 работ в портфолио', got: works.length >= 5 },
+    { id: 'rating', icon: 'star', title: 'Отличный рейтинг', desc: 'Средняя оценка 4.5+ при 3 отзывах', got: revs.length >= 3 && rating >= 4.5 },
+    { id: 'seller', icon: 'check', title: 'Надёжный продавец', desc: '5 завершённых заказов', got: doneSeller >= 5 },
+    { id: 'buyer', icon: 'tag', title: 'Постоянный покупатель', desc: '3 завершённых заказа', got: doneBuyer >= 3 },
+    { id: 'reviewer', icon: 'comment', title: 'Эксперт', desc: 'Оставить 3 отзыва', got: reviewsLeft >= 3 },
+    { id: 'chatty', icon: 'chat', title: 'На связи', desc: '10 сообщений в чатах', got: msgs >= 10 }
+  ];
+}
+function achievementsCount(u) { return achievementsFor(u).filter(a => a.got).length; }
