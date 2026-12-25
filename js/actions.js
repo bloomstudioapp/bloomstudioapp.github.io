@@ -144,7 +144,8 @@ function render(opts) {
   }
   document.body.classList.remove('auth-mode');
   const y = window.scrollY;
-  document.title = (VIEW_TITLES[ui.view] || 'Bloom Studio') + ' — Bloom Studio';
+  const _unreadAll = state.currentUserId ? ((typeof unreadMsgs === 'function' ? unreadMsgs() : 0) + (typeof unreadNotifs === 'function' ? unreadNotifs() : 0)) : 0;
+  document.title = (_unreadAll ? '(' + _unreadAll + ') ' : '') + (VIEW_TITLES[ui.view] || 'Bloom Studio') + ' — Bloom Studio';
   app.innerHTML = shellView();
   if (opts.top) window.scrollTo(0, 0); else window.scrollTo(0, y);
   renderModal();
