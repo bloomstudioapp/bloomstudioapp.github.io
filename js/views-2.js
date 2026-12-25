@@ -149,15 +149,15 @@ function chatWallStyle(threadId) {
 
 /* ---------- голосовые сообщения ---------- */
 const VNOTE_MASKS = [
-  { id: 'none', label: 'Без маски', emoji: '', size: 0, y: 240 },
-  { id: 'santa', label: '🎅', emoji: '🎅', size: 190, y: 250 },
-  { id: 'crown', label: '👑', emoji: '👑', size: 130, y: 100 },
-  { id: 'cool', label: '😎', emoji: '😎', size: 200, y: 235 },
-  { id: 'cat', label: '🐱', emoji: '🐱', size: 200, y: 235 },
-  { id: 'ghost', label: '👻', emoji: '👻', size: 200, y: 240 },
-  { id: 'clown', label: '🤡', emoji: '🤡', size: 200, y: 235 },
-  { id: 'snow', label: '❄️', emoji: '❄️', size: 150, y: 235 },
-  { id: 'ny', label: '🎄', emoji: '🎄', size: 200, y: 240 }
+  { id: 'none', label: 'Без маски' },
+  { id: 'santa', label: 'Шапка' },
+  { id: 'glasses', label: 'Неон' },
+  { id: 'cat', label: 'Котик' },
+  { id: 'crown', label: 'Корона' },
+  { id: 'hearts', label: 'Сердца' },
+  { id: 'snow', label: 'Снег' },
+  { id: 'stars', label: 'Искры' },
+  { id: 'party', label: 'Конфетти' }
 ];
 const VNOTE_FILTERS = [
   { id: 'none', label: 'Обычный', css: 'none' },
@@ -357,23 +357,27 @@ function chatPaneHTML(t) {
       '<button class="icon-btn plain chat-back" type="button" data-nav="messages" aria-label="К списку диалогов">' + icon('arrow-left') + '</button>' +
       avatar(peer, 40) +
       '<div class="who"><strong>' + esc(peer.name) + '</strong><span id="chat-sub" data-handle="@' + esc(peer.handle) + '" aria-live="polite"' + (typingOn ? ' class="typing"' : '') + '>' + (typingOn ? 'печатает…' : '@' + esc(peer.handle)) + '</span></div>' +
-      '<div class="chat-toggles">' +
-        '<label class="switch" title="Не загружать фото автоматически"><input type="checkbox" role="switch" data-setting="eco" ' + (state.settings.eco ? 'checked' : '') + ' aria-label="Экономный режим"><span class="track"></span>Экономный режим</label>' +
-        '<label class="switch" title="Проверить поведение при отсутствии сети"><input type="checkbox" role="switch" data-setting="offline" ' + (offline ? 'checked' : '') + ' aria-label="Нет сети (демо)"><span class="track"></span>Нет сети</label>' +
-      '</div>' +
       '<button class="icon-btn plain" type="button" data-action="open-chat-theme" aria-label="Обои чата" title="Обои чата">' + icon('image') + '</button>' +
       '<button class="icon-btn plain" type="button" data-nav="profile/' + peer.id + '" aria-label="Открыть профиль: ' + esc(peer.name) + '" title="Профиль">' + icon('user') + '</button>' +
+      '<details class="chat-menu"><summary class="icon-btn plain" aria-label="Настройки чата" title="Настройки чата">' + icon('more') + '</summary>' +
+        '<div class="chat-menu-panel">' +
+          '<label class="switch" title="Не загружать фото автоматически"><input type="checkbox" role="switch" data-setting="eco" ' + (state.settings.eco ? 'checked' : '') + ' aria-label="Экономный режим"><span class="track"></span>Экономный режим</label>' +
+          '<label class="switch" title="Проверить поведение при отсутствии сети"><input type="checkbox" role="switch" data-setting="offline" ' + (offline ? 'checked' : '') + ' aria-label="Нет сети (демо)"><span class="track"></span>Нет сети</label>' +
+        '</div>' +
+      '</details>' +
     '</div>' +
     banner +
     '<div class="chat-scroll' + (wallStyle ? ' has-wall' : '') + '" id="chat-scroll"' + (wallStyle ? ' style="' + wallStyle + '"' : '') + '>' + (t.messages.length ? list : '<div class="chat-empty">' + icon('chat') + '<strong>Начните разговор</strong><span>Напишите автору первым — сообщение появится здесь.</span></div>') + '</div>' +
     '<div id="chat-attach">' + chatAttachHTML() + '</div>' +
     '<div id="chat-emoji-slot">' + emojiPanelHTML() + '</div>' +
     '<form class="composer-bar" data-form="message" data-thread="' + t.id + '">' +
-      '<button class="icon-btn plain emoji-btn' + (ui.emojiOpen ? ' active' : '') + '" type="button" data-action="msg-emoji" aria-label="Смайлики и стикеры" aria-expanded="' + (ui.emojiOpen ? 'true' : 'false') + '" title="Смайлики и стикеры">' + icon('smile') + '</button>' +
-      '<label class="icon-btn plain" title="Прикрепить фото"><input class="sr" type="file" accept="image/*" data-upload="msg" aria-label="Прикрепить фото"><span aria-hidden="true">' + icon('camera') + '</span></label>' +
+      '<label class="icon-btn plain attach-btn" title="Прикрепить фото"><input class="sr" type="file" accept="image/*" data-upload="msg" aria-label="Прикрепить фото"><span aria-hidden="true">' + icon('camera') + '</span></label>' +
+      '<div class="composer-field">' +
+        '<textarea id="msg-input" rows="1" placeholder="Сообщение…" aria-label="Текст сообщения" maxlength="2000">' + esc(draft) + '</textarea>' +
+        '<button class="icon-btn plain emoji-btn' + (ui.emojiOpen ? ' active' : '') + '" type="button" data-action="msg-emoji" aria-label="Смайлики и стикеры" aria-expanded="' + (ui.emojiOpen ? 'true' : 'false') + '" title="Смайлики и стикеры">' + icon('smile') + '</button>' +
+      '</div>' +
       '<button class="icon-btn plain video-note-btn" type="button" data-action="open-video-note" aria-label="Записать видеосообщение (кружок)" title="Видеосообщение">' + icon('video') + '</button>' +
       '<button class="icon-btn plain mic-btn' + (ui.rec ? ' rec' : '') + '" type="button" data-action="msg-record" aria-label="Записать голосовое сообщение" aria-pressed="' + (ui.rec ? 'true' : 'false') + '" title="Удерживайте — голосовое">' + icon(ui.rec ? 'square' : 'mic') + '</button>' +
-      '<textarea id="msg-input" rows="1" placeholder="Сообщение…" aria-label="Текст сообщения" maxlength="2000">' + esc(draft) + '</textarea>' +
       '<button class="send" type="submit" aria-label="Отправить сообщение">' + icon('send') + '</button>' +
     '</form>' +
   '</section>';
