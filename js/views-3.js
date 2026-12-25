@@ -433,25 +433,24 @@ function videoNoteModalHTML() {
   return modalHead('Видеосообщение') +
     '<div class="modal-body vnote-body">' +
       '<div class="vnote-stage" id="vnote-stage">' +
-        '<video id="vnote-video" class="vnote-preview" autoplay playsinline muted></video>' +
-        '<div id="vnote-mask" class="vnote-mask" aria-hidden="true"></div>' +
+        '<video id="vnote-video" class="vnote-preview vnote-source" autoplay playsinline muted></video>' +
+        '<canvas id="vnote-canvas" class="vnote-preview" width="360" height="360"></canvas>' +
         '<div id="vnote-status" class="vnote-status" hidden><span class="vnote-dot"></span><span id="vnote-time">0:00</span></div>' +
       '</div>' +
       '<div class="vnote-options" id="vnote-options">' +
-        '<div class="vnote-row"><span>Маска</span>' + VNOTE_MASKS.map(md => '<button type="button" class="vnote-chip' + (vn.mask === md.id ? ' active' : '') + '" data-action="vnote-mask" data-mask="' + md.id + '" aria-label="Маска: ' + esc(md.label) + '">' + (md.emoji || esc(md.label)) + '</button>').join('') + '</div>' +
+        '<div class="vnote-row"><span>Маска</span>' + VNOTE_MASKS.map(md => '<button type="button" class="vnote-chip' + (vn.mask === md.id ? ' active' : '') + '" data-action="vnote-mask" data-mask="' + md.id + '">' + esc(md.label) + '</button>').join('') + '</div>' +
         '<div class="vnote-row"><span>Фильтр</span>' + VNOTE_FILTERS.map(f => '<button type="button" class="vnote-chip' + (vn.filter === f.id ? ' active' : '') + '" data-action="vnote-filter" data-filter="' + f.id + '">' + esc(f.label) + '</button>').join('') + '</div>' +
       '</div>' +
       '<div class="vnote-controls" id="vnote-controls">' +
         '<button class="btn ghost sm" type="button" id="vnote-torch" data-action="vnote-torch">' + icon('flash') + 'Вспышка</button>' +
-        '<button class="btn primary vnote-rec" type="button" id="vnote-record" data-action="vnote-start">' + icon('video') + 'Записать</button>' +
         '<button class="btn ghost sm" type="button" id="vnote-pause" data-action="vnote-pause" hidden>' + icon('pause') + 'Пауза</button>' +
-        '<button class="btn soft sm" type="button" id="vnote-stop" data-action="vnote-stop" hidden>' + icon('square') + 'Завершить</button>' +
+        '<button class="btn primary vnote-stop-btn" type="button" id="vnote-stop" data-action="vnote-stop" hidden>' + icon('square') + 'Стоп</button>' +
       '</div>' +
       '<div class="vnote-send" id="vnote-send" hidden>' +
         '<button class="btn primary" type="button" data-action="vnote-send">' + icon('send') + 'Отправить</button>' +
         '<button class="btn ghost" type="button" data-action="vnote-retake">' + icon('camera') + 'Переснять</button>' +
       '</div>' +
-      '<p class="hint" id="vnote-hint">Кружок до 60 секунд. Выберите маску и фильтр, при необходимости включите вспышку.</p>' +
+      '<p class="hint" id="vnote-hint">Открываем камеру и начинаем запись…</p>' +
     '</div>';
 }
 
