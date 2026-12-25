@@ -197,27 +197,238 @@ function pickVideoMime() {
 }
 function vnoteMaskDef(id) { return VNOTE_MASKS.find(x => x.id === id) || VNOTE_MASKS[0]; }
 function vnoteFilterDef(id) { return VNOTE_FILTERS.find(x => x.id === id) || VNOTE_FILTERS[0]; }
+function vnNow() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+function vnStarPath(ctx, x, y, r, inner) {
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const rr = i % 2 === 0 ? r : r * (inner || 0.35);
+    const a = -Math.PI / 2 + i * Math.PI / 4;
+    const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+function vnHeartPath(ctx, x, y, s) {
+  ctx.beginPath();
+  ctx.moveTo(x, y + s * 0.35);
+  ctx.bezierCurveTo(x, y, x - s, y - s * 0.2, x - s, y + s * 0.35);
+  ctx.bezierCurveTo(x - s, y + s * 0.85, x, y + s * 1.05, x, y + s * 1.35);
+  ctx.bezierCurveTo(x, y + s * 1.05, x + s, y + s * 0.85, x + s, y + s * 0.35);
+  ctx.bezierCurveTo(x + s, y - s * 0.2, x, y, x, y + s * 0.35);
+  ctx.closePath();
+}
+function drawVnoteMask(ctx, id, t) {
+  if (!id || id === 'none') return;
+  const W = 360;
+  ctx.save();
+  if (id === 'santa') {
+    const bob = Math.sin(t * 2.4) * 4;
+    for (let i = 0; i < 18; i++) {
+      const x = (i * 59 + Math.sin(t * 0.9 + i) * 16 + W) % W;
+      const y = ((t * (24 + (i % 4) * 8) + i * 43) % (W + 30)) - 15;
+      ctx.globalAlpha = 0.55 + 0.3 * Math.sin(t * 2 + i);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(x, y, 1.6 + (i % 3) * 0.7, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    const topY = 4 + bob;
+    ctx.fillStyle = '#e5394f';
+    ctx.beginPath();
+    ctx.moveTo(112, 66);
+    ctx.quadraticCurveTo(150, 36 + bob * 0.5, 184, topY);
+    ctx.quadraticCurveTo(220, 40 + bob * 0.5, 248, 66);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(184, topY - 2, 17, 0, Math.PI * 2); ctx.fill();
+    const bx = 92, by = 58 + bob * 0.25, bw = 176, bh = 30, br = 15;
+    ctx.beginPath();
+    ctx.moveTo(bx + br, by); ctx.lineTo(bx + bw - br, by);
+    ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + br);
+    ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - br, by + bh);
+    ctx.lineTo(bx + br, by + bh);
+    ctx.quadraticCurveTo(bx, by + bh, bx, by + br);
+    ctx.quadraticCurveTo(bx, by, bx + br, by);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(224,57,79,.25)';
+    ctx.fillRect(bx + 10, by + bh - 3, bw - 20, 3);
+  } else if (id === 'glasses') {
+    const hue = (t * 130) % 360;
+    const col = 'hsl(' + hue + ',100%,62%)';
+    const bob = Math.sin(t * 1.8) * 2;
+    ctx.lineWidth = 7;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.shadowColor = col; ctx.shadowBlur = 18;
+    ctx.strokeStyle = col;
+    ctx.fillStyle = 'rgba(255,255,255,.10)';
+    const y = 128 + bob;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(82, y, 82, 48, 16); else ctx.rect(82, y, 82, 48);
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(196, y, 82, 48, 16); else ctx.rect(196, y, 82, 48);
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(164, y + 22); ctx.quadraticCurveTo(180, y + 14, 196, y + 22); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(82, y + 20); ctx.lineTo(58, y + 8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(278, y + 20); ctx.lineTo(302, y + 8); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 0.55 + 0.3 * Math.sin(t * 6);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(96, y + 10); ctx.lineTo(114, y + 10); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(210, y + 10); ctx.lineTo(228, y + 10); ctx.stroke();
+  } else if (id === 'cat') {
+    const w = Math.sin(t * 2.2) * 2;
+    function ear(cx, flip) {
+      ctx.save(); ctx.translate(cx, 72); ctx.rotate(flip * (0.08 + w * 0.02));
+      ctx.fillStyle = '#2a2a33';
+      ctx.beginPath(); ctx.moveTo(-34, 34); ctx.lineTo(0, -46); ctx.lineTo(38, 34); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ff9fb8';
+      ctx.beginPath(); ctx.moveTo(-18, 24); ctx.lineTo(0, -22); ctx.lineTo(22, 24); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ear(118, 1); ear(242, -1);
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (let side = -1; side <= 1; side += 2) {
+      const ox = side < 0 ? 84 : 276;
+      for (let i = 0; i < 3; i++) {
+        const off = (i - 1) * 14 + Math.sin(t * 2.8 + i) * 2;
+        ctx.beginPath(); ctx.moveTo(ox, 250 + off * 0.4); ctx.lineTo(ox - side * -44, 240 + off * 1.2); ctx.stroke();
+      }
+    }
+  } else if (id === 'crown') {
+    const bob = Math.sin(t * 2) * 3;
+    const y = 48 + bob;
+    ctx.fillStyle = '#ffd166';
+    ctx.shadowColor = 'rgba(255,209,102,.75)'; ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.moveTo(118, y + 44); ctx.lineTo(104, y - 4); ctx.lineTo(144, y + 22);
+    ctx.lineTo(180, y - 16); ctx.lineTo(216, y + 22); ctx.lineTo(256, y - 4);
+    ctx.lineTo(242, y + 44); ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#f4b400';
+    ctx.fillRect(118, y + 38, 124, 10);
+    ctx.fillStyle = '#ff5a76'; ctx.beginPath(); ctx.arc(180, y + 24, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#6fb7ff'; ctx.beginPath(); ctx.arc(128, y + 38, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5bd6a2'; ctx.beginPath(); ctx.arc(232, y + 38, 4.5, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 7; i++) {
+      const a = t * 1.6 + i * 0.9;
+      const sx = 180 + Math.cos(a) * (72 + (i % 3) * 8);
+      const sy = y + 16 + Math.sin(a * 1.3) * 24;
+      ctx.globalAlpha = 0.35 + 0.55 * Math.abs(Math.sin(t * 3 + i));
+      ctx.fillStyle = '#fff3b0';
+      vnStarPath(ctx, sx, sy, 5 + (i % 2) * 3); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else if (id === 'hearts') {
+    for (let i = 0; i < 10; i++) {
+      const x = 30 + ((i * 71 + Math.sin(t * 0.9 + i) * 22 + 360) % 300);
+      const y = 360 - ((t * (32 + (i % 3) * 8) + i * 43) % 390);
+      const s = 9 + (i % 3) * 4;
+      ctx.globalAlpha = 0.55 + 0.35 * Math.abs(Math.sin(t * 2.6 + i));
+      ctx.fillStyle = ['#ff4d7d', '#ff8fb1', '#ffd166'][i % 3];
+      vnHeartPath(ctx, x, y, s); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else if (id === 'snow') {
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 38; i++) {
+      const x = (i * 53 + Math.sin(t * 0.8 + i) * 18 + 360) % 360;
+      const y = ((t * (28 + (i % 5) * 7) + i * 61) % 400) - 20;
+      const r = 1.8 + (i % 4) * 0.8;
+      ctx.globalAlpha = 0.5 + 0.35 * Math.sin(t * 2 + i);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      if (i % 5 === 0) {
+        ctx.beginPath();
+        ctx.moveTo(x - r * 2, y); ctx.lineTo(x + r * 2, y);
+        ctx.moveTo(x, y - r * 2); ctx.lineTo(x, y + r * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+  } else if (id === 'stars') {
+    const colors = ['#ffd166', '#ffffff', '#ff8fb1', '#7ad7ff'];
+    for (let i = 0; i < 14; i++) {
+      const baseX = (i * 97 + 23) % 340 + 10;
+      const baseY = (i * 53 + 17) % 310 + 20;
+      const x = baseX + Math.sin(t * 1.1 + i) * 16;
+      const y = baseY + Math.cos(t * 1.3 + i * 1.7) * 12;
+      const r = (4 + (i % 3) * 2) * (0.7 + 0.35 * Math.abs(Math.sin(t * 3.2 + i)));
+      ctx.globalAlpha = 0.45 + 0.5 * Math.abs(Math.sin(t * 2.8 + i * 0.8));
+      ctx.fillStyle = colors[i % colors.length];
+      vnStarPath(ctx, x, y, r, 0.28); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else if (id === 'party') {
+    const colors = ['#ff5a76', '#ffd166', '#5bd6a2', '#6fb7ff', '#c084fc', '#ffffff'];
+    for (let i = 0; i < 44; i++) {
+      const x = (i * 47 + Math.sin(t * 1.4 + i) * 22 + 360) % 370 - 5;
+      const y = ((t * (48 + (i % 6) * 12) + i * 57) % 410) - 25;
+      const rot = t * (2.2 + (i % 4)) + i;
+      ctx.save();
+      ctx.translate(x, y); ctx.rotate(rot);
+      ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 3 + i);
+      ctx.fillStyle = colors[i % colors.length];
+      if (i % 3 === 0) { ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill(); }
+      else ctx.fillRect(-2.5, -7, 5, 14);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
 function videoNoteSyncUI() {
   const vn = _vnote; if (!vn) return;
-  const setHidden = function (id, hidden) { const el = document.getElementById(id); if (el) el.hidden = !!hidden; };
+  const hide = function (id, hidden) { const el = document.getElementById(id); if (el) el.hidden = !!hidden; };
   const stage = document.getElementById('vnote-stage');
   if (stage) stage.classList.toggle('recording', vn.state === 'recording' || vn.state === 'paused');
-  setHidden('vnote-status', !(vn.state === 'recording' || vn.state === 'paused'));
-  const recBtn = document.getElementById('vnote-record');
-  if (recBtn) { recBtn.hidden = !(vn.state === 'idle' || vn.state === 'preview'); recBtn.disabled = vn.state === 'starting' || !vn.stream; recBtn.innerHTML = icon('video') + 'Записать'; }
+  hide('vnote-status', !(vn.state === 'recording' || vn.state === 'paused'));
   const pauseBtn = document.getElementById('vnote-pause');
-  if (pauseBtn) { pauseBtn.hidden = !(vn.state === 'recording' || vn.state === 'paused'); pauseBtn.innerHTML = icon(vn.state === 'paused' ? 'play' : 'pause') + (vn.state === 'paused' ? 'Продолжить' : 'Пауза'); }
-  const stopBtn = document.getElementById('vnote-stop'); if (stopBtn) stopBtn.hidden = !(vn.state === 'recording' || vn.state === 'paused');
-  setHidden('vnote-send', vn.state !== 'preview');
-  const torchBtn = document.getElementById('vnote-torch'); if (torchBtn) { torchBtn.classList.toggle('active', !!vn.torch); torchBtn.disabled = vn.state === 'preview' || vn.state === 'finishing'; }
+  if (pauseBtn) {
+    pauseBtn.hidden = !(vn.state === 'recording' || vn.state === 'paused');
+    pauseBtn.innerHTML = icon(vn.state === 'paused' ? 'play' : 'pause') + (vn.state === 'paused' ? 'Продолжить' : 'Пауза');
+  }
+  const stopBtn = document.getElementById('vnote-stop');
+  if (stopBtn) stopBtn.hidden = !(vn.state === 'recording' || vn.state === 'paused');
+  hide('vnote-send', vn.state !== 'preview');
+  hide('vnote-options', vn.state === 'preview');
+  hide('vnote-controls', vn.state === 'preview');
+  const torchBtn = document.getElementById('vnote-torch');
+  if (torchBtn) { torchBtn.classList.toggle('active', !!vn.torch); torchBtn.disabled = vn.state === 'finishing' || vn.state === 'starting'; }
   const hint = document.getElementById('vnote-hint');
-  if (hint) hint.textContent = vn.state === 'preview' ? 'Просмотрите кружок и нажмите «Отправить».' : (vn.state === 'paused' ? 'Запись на паузе — нажмите «Продолжить» или «Завершить».' : (vn.state === 'recording' ? 'Идёт запись кружка. До ' + Math.round(vn.maxDur) + ' сек.' : 'Кружок до ' + Math.round(vn.maxDur) + ' секунд. Выберите маску и фильтр, при необходимости включите вспышку.'));
-  const maskEl = document.getElementById('vnote-mask');
-  if (maskEl && vn.state !== 'preview') { const md = vnoteMaskDef(vn.mask); maskEl.textContent = md.emoji || ''; }
-  const videoEl = document.getElementById('vnote-video');
-  if (videoEl && vn.state !== 'preview') { try { videoEl.style.filter = vnoteFilterDef(vn.filter).css; } catch (e) { /* ignore */ } }
+  let htext = '';
+  if (vn.state === 'starting') htext = 'Открываем камеру…';
+  else if (vn.state === 'preview') htext = 'Просмотрите кружок и нажмите «Отправить».';
+  else if (vn.state === 'paused') htext = 'Запись на паузе — нажмите «Продолжить» или «Стоп».';
+  else if (vn.state === 'recording') htext = 'Идёт запись кружка · до ' + Math.round(vn.maxDur) + ' сек. Маску и фильтр можно менять на лету.';
+  else if (vn.state === 'finishing') htext = 'Сохраняем запись…';
+  else htext = 'Нажмите на иконку видео в чате — съёмка начнётся сразу.';
+  if (hint) hint.textContent = htext;
   document.querySelectorAll('#vnote-options [data-action="vnote-mask"]').forEach(function (b) { b.classList.toggle('active', b.dataset.mask === vn.mask); });
   document.querySelectorAll('#vnote-options [data-action="vnote-filter"]').forEach(function (b) { b.classList.toggle('active', b.dataset.filter === vn.filter); });
+}
+function createVnoteState(tid) {
+  return { threadId: tid, state: 'starting', mask: 'none', filter: 'none', torch: false, facing: 'user', chunks: [], elapsedBefore: 0, startedAt: 0, dur: 0, durSec: 0, maxDur: 60, stream: null, recStream: null, canvasStream: null, recorder: null, timer: null, raf: 0, lastFrame: 0, fxStart: 0, canvas: null, ctx: null, blobUrl: '', dataUrl: '', mime: '', blob: null };
+}
+function vnoteFrame(vn, ts) {
+  if (_vnote !== vn) return;
+  const now = (typeof ts === 'number') ? ts : vnNow();
+  if (now - vn.lastFrame >= 34) {
+    vn.lastFrame = now;
+    const videoEl = document.getElementById('vnote-video');
+    const ctx = vn.ctx;
+    if (ctx && videoEl && videoEl.readyState >= 2) {
+      try {
+        const vw = videoEl.videoWidth || 480, vh = videoEl.videoHeight || 480;
+        const side = Math.min(vw, vh), sx = (vw - side) / 2, sy = (vh - side) / 2;
+        ctx.clearRect(0, 0, 360, 360);
+        ctx.save();
+        try { ctx.filter = vnoteFilterDef(vn.filter).css; } catch (e) { /* ignore */ }
+        ctx.drawImage(videoEl, sx, sy, side, side, 0, 0, 360, 360);
+        ctx.restore();
+        drawVnoteMask(ctx, vn.mask, (now - vn.fxStart) / 1000);
+      } catch (e) { /* ignore frame error */ }
+    }
+  }
+  vn.raf = requestAnimationFrame(function (t2) { vnoteFrame(vn, t2); });
 }
 async function openVideoNote() {
   if (ui.view !== 'messages' || !ui.param) return;
@@ -225,30 +436,50 @@ async function openVideoNote() {
   if (typeof MediaRecorder === 'undefined') { toast('Запись видео не поддерживается этим браузером.'); return; }
   if (_voiceRec) stopVoiceRec(true);
   stopVoicePlayback();
-  closeVideoNote(true);
+  closeVideoNote();
   ui.emojiOpen = false;
   ui.modal = { type: 'video-note', threadId: ui.param };
-  const vn = { threadId: ui.param, state: 'starting', mask: 'none', filter: 'none', torch: false, facing: 'user', chunks: [], elapsedBefore: 0, startedAt: 0, dur: 0, durSec: 0, maxDur: 60, stream: null, recStream: null, recorder: null, timer: null, raf: 0, canvas: null, ctx: null, blobUrl: '', dataUrl: '', mime: '', blob: null };
-  _vnote = vn;
+  _vnote = createVnoteState(ui.param);
   renderModal();
   await initVideoNoteCamera();
 }
 async function initVideoNoteCamera() {
   const vn = _vnote; if (!vn) return;
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: vn.facing, width: { ideal: 640 }, height: { ideal: 640 } }, audio: true }); }
-  catch (e) {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: vn.facing, width: { ideal: 640 }, height: { ideal: 640 } },
+      audio: true
+    });
+  } catch (e) {
     if (_vnote !== vn) return;
     toast('Не удалось открыть камеру или микрофон: ' + ((e && e.message) || e));
-    closeVideoNote(true);
+    closeVideoNote();
     if (ui.modal && ui.modal.type === 'video-note') { ui.modal = null; renderModal(); }
     return;
   }
   if (_vnote !== vn) { try { stream.getTracks().forEach(t => { if (t.stop) t.stop(); }); } catch (e) { /* ignore */ } return; }
-  vn.stream = stream; vn.state = 'idle';
+  vn.stream = stream;
   const v = document.getElementById('vnote-video');
-  if (v) { try { v.srcObject = stream; v.muted = true; v.controls = false; } catch (e) { /* ignore */ } try { await v.play(); } catch (e) { /* ignore */ } }
+  const c = document.getElementById('vnote-canvas');
+  let canCanvas = false;
+  if (c) {
+    try {
+      const ctx = c.getContext('2d');
+      if (ctx && typeof c.captureStream === 'function') { vn.canvas = c; vn.ctx = ctx; canCanvas = true; }
+    } catch (e) { canCanvas = false; }
+  }
+  if (v) {
+    try { v.srcObject = stream; v.muted = true; v.controls = false; v.playsInline = true; v.style.display = canCanvas ? 'none' : 'block'; } catch (e) { /* ignore */ }
+    try { await v.play(); } catch (e) { /* ignore */ }
+  }
+  if (c) c.style.display = canCanvas ? 'block' : 'none';
+  vn.fxStart = vnNow();
+  vn.lastFrame = 0;
+  if (canCanvas) vn.raf = requestAnimationFrame(function (ts) { vnoteFrame(vn, ts); });
+  vn.state = 'idle';
   videoNoteSyncUI();
+  startVideoNoteRecording();
 }
 function closeVideoNote() {
   const vn = _vnote; if (!vn) return;
@@ -258,59 +489,44 @@ function closeVideoNote() {
   try { if (vn.recorder && vn.recorder.state !== 'inactive') vn.recorder.stop(); } catch (e) { /* ignore */ }
   try { if (vn.stream && vn.stream.getTracks) vn.stream.getTracks().forEach(t => { if (t.stop) t.stop(); }); } catch (e) { /* ignore */ }
   try { if (vn.recStream && vn.recStream.getTracks) vn.recStream.getTracks().forEach(t => { if (t.stop) t.stop(); }); } catch (e) { /* ignore */ }
+  try { if (vn.canvasStream && vn.canvasStream.getTracks) vn.canvasStream.getTracks().forEach(t => { if (t.stop) t.stop(); }); } catch (e) { /* ignore */ }
   try { if (vn.blobUrl) URL.revokeObjectURL(vn.blobUrl); } catch (e) { /* ignore */ }
   const v = document.getElementById('vnote-video'); if (v) { try { v.pause(); v.srcObject = null; } catch (e) { /* ignore */ } }
+}
+function vnoteFailClose(msg) {
+  toast(msg);
+  closeVideoNote();
+  if (ui.modal && ui.modal.type === 'video-note') { ui.modal = null; renderModal(); }
 }
 function startVideoNoteRecording() {
   const vn = _vnote; if (!vn || vn.state !== 'idle' || !vn.stream) return;
   const audioTracks = vn.stream.getAudioTracks ? vn.stream.getAudioTracks() : [];
-  let recStream = vn.stream, canvas = null, ctx = null;
-  try {
-    if (typeof HTMLCanvasElement !== 'undefined' && HTMLCanvasElement.prototype && HTMLCanvasElement.prototype.captureStream) {
-      canvas = document.createElement('canvas'); canvas.width = 480; canvas.height = 480; ctx = canvas.getContext('2d');
-      const cs = canvas.captureStream(30);
-      recStream = new MediaStream();
-      cs.getVideoTracks().forEach(t => recStream.addTrack(t));
-      audioTracks.forEach(t => recStream.addTrack(t));
-      const videoEl = document.getElementById('vnote-video');
-      const draw = function () {
-        if (!_vnote || _vnote !== vn) return;
-        if (videoEl && videoEl.readyState >= 2 && ctx) {
-          const vw = videoEl.videoWidth || 480, vh = videoEl.videoHeight || 480;
-          const side = Math.min(vw, vh), sx = (vw - side) / 2, sy = (vh - side) / 2;
-          ctx.clearRect(0, 0, 480, 480);
-          ctx.save();
-          try { ctx.filter = vnoteFilterDef(vn.filter).css; } catch (e) { /* ignore */ }
-          ctx.drawImage(videoEl, sx, sy, side, side, 0, 0, 480, 480);
-          ctx.restore();
-          const md = vnoteMaskDef(vn.mask);
-          if (md.emoji) {
-            ctx.save();
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.font = (md.size || 170) + 'px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
-            ctx.fillText(md.emoji, 240, md.y || 240);
-            ctx.restore();
-          }
-        }
-        vn.raf = requestAnimationFrame(draw);
-      };
-      vn.canvas = canvas; vn.ctx = ctx; vn.raf = requestAnimationFrame(draw);
-    }
-  } catch (e) { canvas = null; recStream = vn.stream; if (vn.raf) { try { cancelAnimationFrame(vn.raf); } catch (e2) { /* ignore */ } vn.raf = 0; } }
+  let recStream = vn.stream, canvasStream = null;
+  if (vn.canvas && typeof vn.canvas.captureStream === 'function') {
+    try {
+      canvasStream = vn.canvas.captureStream(24);
+      const mixed = new MediaStream();
+      canvasStream.getVideoTracks().forEach(t => mixed.addTrack(t));
+      audioTracks.forEach(t => mixed.addTrack(t));
+      recStream = mixed;
+      vn.canvasStream = canvasStream;
+    } catch (e) { canvasStream = null; recStream = vn.stream; vn.canvasStream = null; }
+  }
   let mr = null;
   try {
     const mime = pickVideoMime();
-    const opts = { videoBitsPerSecond: 550000, audioBitsPerSecond: 64000 };
+    const opts = { videoBitsPerSecond: 450000, audioBitsPerSecond: 64000 };
     if (mime) opts.mimeType = mime;
     mr = new MediaRecorder(recStream, opts);
   } catch (e) {
     try { const mime2 = pickVideoMime(); mr = mime2 ? new MediaRecorder(recStream, { mimeType: mime2 }) : new MediaRecorder(recStream); } catch (e2) { mr = null; }
   }
-  if (!mr) { toast('Не удалось начать запись видео.'); if (vn.raf) { try { cancelAnimationFrame(vn.raf); } catch (e) { /* ignore */ } vn.raf = 0; } return; }
+  if (!mr) { vnoteFailClose('Не удалось начать запись видео на этом устройстве.'); return; }
   vn.recorder = mr; vn.recStream = recStream; vn.chunks = []; vn.state = 'recording'; vn.startedAt = Date.now(); vn.elapsedBefore = 0; vn.dur = 0;
   mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) vn.chunks.push(ev.data); };
+  mr.onerror = function () { if (_vnote === vn) { if (vn.state === 'recording' || vn.state === 'paused') stopVideoNoteRecording(); } };
   mr.onstop = function () { finishVideoNoteRecording(vn, mr); };
-  try { mr.start(250); } catch (e) { vn.state = 'idle'; toast('Не удалось начать запись.'); return; }
+  try { mr.start(250); } catch (e) { vnoteFailClose('Не удалось начать запись видео на этом устройстве.'); return; }
   vn.timer = setInterval(function () {
     if (_vnote !== vn || vn.state === 'paused') return;
     const ms = vn.elapsedBefore + (Date.now() - vn.startedAt);
@@ -325,16 +541,21 @@ function finishVideoNoteRecording(vn, mr) {
   if (vn.raf) { try { cancelAnimationFrame(vn.raf); } catch (e) { /* ignore */ } vn.raf = 0; }
   try { if (vn.stream && vn.stream.getTracks) vn.stream.getTracks().forEach(t => { if (t.stop) t.stop(); }); } catch (e) { /* ignore */ }
   try { if (vn.recStream && vn.recStream.getTracks) vn.recStream.getTracks().forEach(t => { if (t.stop) t.stop(); }); } catch (e) { /* ignore */ }
+  try { if (vn.canvasStream && vn.canvasStream.getTracks) vn.canvasStream.getTracks().forEach(t => { if (t.stop) t.stop(); }); } catch (e) { /* ignore */ }
   if (_vnote !== vn) return;
   const blob = new Blob(vn.chunks, { type: (mr && mr.mimeType) || 'video/webm' });
   vn.chunks = [];
-  if (!blob.size) { toast('Запись пустая — попробуйте ещё раз.'); vn.state = 'idle'; vn.stream = null; videoNoteSyncUI(); return; }
+  if (!blob.size) { vnoteFailClose('Запись пустая — попробуйте ещё раз.'); return; }
   try { if (vn.blobUrl) URL.revokeObjectURL(vn.blobUrl); vn.blobUrl = URL.createObjectURL(blob); } catch (e) { vn.blobUrl = ''; }
   vn.blob = blob; vn.mime = blob.type || 'video/webm';
   vn.durSec = Math.max(1, Math.round((vn.dur || 0) / 1000));
+  const canvasEl = document.getElementById('vnote-canvas'); if (canvasEl) canvasEl.style.display = 'none';
   const videoEl = document.getElementById('vnote-video');
-  if (videoEl && vn.blobUrl) { try { videoEl.srcObject = null; videoEl.src = vn.blobUrl; videoEl.muted = false; videoEl.controls = true; videoEl.style.filter = 'none'; } catch (e) { /* ignore */ } }
-  const maskEl = document.getElementById('vnote-mask'); if (maskEl) maskEl.textContent = '';
+  if (videoEl) {
+    try { videoEl.style.display = 'block'; videoEl.srcObject = null; videoEl.muted = false; videoEl.controls = true; videoEl.loop = true; videoEl.src = vn.blobUrl; } catch (e) { /* ignore */ }
+    try { const p = videoEl.play(); if (p && p.catch) p.catch(function () { /* ignore */ }); } catch (e) { /* ignore */ }
+  }
+  vn.state = 'finishing'; videoNoteSyncUI();
   const fr = new FileReader();
   fr.onload = function () { if (_vnote !== vn) return; vn.dataUrl = String(fr.result); vn.state = 'preview'; videoNoteSyncUI(); };
   fr.onerror = function () { if (_vnote !== vn) return; toast('Не удалось подготовить видео.'); vn.state = 'preview'; videoNoteSyncUI(); };
@@ -372,16 +593,7 @@ async function toggleVnoteTorch() {
   try { await track.applyConstraints({ advanced: [{ torch: !vn.torch }] }); vn.torch = !vn.torch; videoNoteSyncUI(); }
   catch (e) { toast('Не удалось переключить вспышку: ' + ((e && e.message) || e)); }
 }
-function retakeVideoNote() {
-  const tid = _vnote && _vnote.threadId || ui.param;
-  closeVideoNote();
-  if (!tid) return;
-  ui.modal = { type: 'video-note', threadId: tid };
-  const vn = { threadId: tid, state: 'starting', mask: 'none', filter: 'none', torch: false, facing: 'user', chunks: [], elapsedBefore: 0, startedAt: 0, dur: 0, durSec: 0, maxDur: 60, stream: null, recStream: null, recorder: null, timer: null, raf: 0, canvas: null, ctx: null, blobUrl: '', dataUrl: '', mime: '', blob: null };
-  _vnote = vn;
-  renderModal();
-  initVideoNoteCamera();
-}
+function retakeVideoNote() { openVideoNote(); }
 function syncStoryTimer() {
   clearStoryTimer();
   if (!ui.modal || ui.modal.type !== 'story') return;
