@@ -948,8 +948,9 @@ const ACTIONS = {
   'ideas-cat'(el) {
     const cat = el.dataset.cat || 'Все';
     ui.ideasCat = cat;
-    if (cat === 'Все') ui.ideas = generateIdeaSet(6, ui.ideasQuery);
-    else ui.ideas = generateIdeaSet(6, cat === 'Елочные игрушки' ? 'елочные игрушки' : ui.ideasQuery, cat);
+    ui.ideasQuery = '';
+    const inp = document.getElementById('ideas-prompt'); if (inp) inp.value = '';
+    ui.ideas = generateIdeaSet(6, '', cat === 'Все' ? null : cat);
     render();
   },
   'idea-copy'(el) {
@@ -1914,6 +1915,7 @@ function schedulePersistDrafts() {
 
 document.addEventListener('input', function (e) {
   const t = e.target;
+  if (t.id === 'ideas-prompt') { ui.ideasQuery = t.value; return; }
   if (t.id === 'explore-search') {
     ui.exploreQuery = t.value;
     const box = $('#explore-results'); if (box) box.innerHTML = exploreResults();
