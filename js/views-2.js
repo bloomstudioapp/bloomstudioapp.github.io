@@ -96,7 +96,7 @@ function threadItemHTML(t) {
   const me = viewer(), peer = threadPeer(t), m = lastMsg(t);
   const un = (t.unread || {})[me.id] || 0;
   let prev = 'Нет сообщений';
-  if (m) prev = (m.image ? 'Фото' : (m.text || 'Вложение'));
+  if (m) prev = (m.audio ? 'Голосовое сообщение' : (m.image ? 'Фото' : (m.text || 'Вложение')));
   if (m && m.from === me.id) prev = 'Вы: ' + prev;
   return '<a class="thread' + (ui.param === t.id ? ' active' : '') + '" href="#/messages/' + t.id + '" data-nav="messages/' + t.id + '"' + (ui.param === t.id ? ' aria-current="page"' : '') + '>' +
     avatar(peer, 44) +
@@ -106,6 +106,13 @@ function threadItemHTML(t) {
 
 function chatAttachHTML() {
   let out = '';
+  if (ui.rec) {
+    const sec = Math.max(0, Math.round((Date.now() - ui.rec.startedAt) / 1000));
+    out += '<div class="attach-chip rec-chip" role="status"><span class="rec-dot" aria-hidden="true"></span><span>Идёт запись… <b id="rec-time">' + fmtDur(sec) + '</b></span><button type="button" data-action="msg-rec-stop" aria-label="Остановить и прикрепить запись">' + icon('check') + '</button><button type="button" data-action="msg-rec-cancel" aria-label="Отменить запись">' + icon('close') + '</button></div>';
+  }
+  if (ui.voice) {
+    out += '<div class="attach-chip voice-chip"><audio controls preload="metadata" src="' + esc(ui.voice.data) + '"></audio><span>Голосовое · ' + fmtDur(ui.voice.dur || 0) + '</span><button type="button" data-action="msg-drop-voice" aria-label="Убрать голосовое сообщение">' + icon('close') + '</button></div>';
+  }
   if (ui.attach) {
     out += '<div class="attach-chip"><img src="' + ui.attach + '" alt="Прикреплённое фото"><span>Фото прикреплено</span><button type="button" data-action="msg-drop-attach" aria-label="Убрать фото">' + icon('close') + '</button></div>';
   }
@@ -189,6 +196,9 @@ function msgHTML(m, t) {
       inner += '<span class="bubble media"><img src="' + esc(m.image) + '" alt="Фото в переписке"></span>';
     }
   }
+  if (m.audio) {
+    inner += '<span class="bubble media voice"><audio controls preload="metadata" src="' + esc(m.audio) + '"></audio><span class="voice-dur">Голосовое · ' + fmtDur(m.audioDur || 0) + '</span></span>';
+  }
   if (m.text) inner += '<span class="bubble">' + highlightText(m.text, q) + '</span>';
   let meta = '<span class="meta">' + fmtTime(m.at);
   if (own) {
@@ -237,6 +247,7 @@ function chatPaneHTML(t) {
     '<div id="chat-attach">' + chatAttachHTML() + '</div>' +
     '<form class="composer-bar" data-form="message" data-thread="' + t.id + '">' +
       '<label class="icon-btn plain" title="Прикрепить фото"><input class="sr" type="file" accept="image/*" data-upload="msg" aria-label="Прикрепить фото"><span aria-hidden="true">' + icon('camera') + '</span></label>' +
+      '<button class="icon-btn plain mic-btn' + (ui.rec ? ' rec' : '') + '" type="button" data-action="msg-record" aria-label="' + (ui.rec ? 'Остановить запись' : 'Записать голосовое сообщение') + '" title="' + (ui.rec ? 'Остановить запись' : 'Голосовое сообщение') + '">' + icon(ui.rec ? 'square' : 'mic') + '</button>' +
       '<textarea id="msg-input" rows="1" placeholder="Сообщение…" aria-label="Текст сообщения" maxlength="2000">' + esc(draft) + '</textarea>' +
       '<button class="send" type="submit" aria-label="Отправить сообщение">' + icon('send') + '</button>' +
     '</form>' +
