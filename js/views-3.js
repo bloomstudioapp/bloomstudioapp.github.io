@@ -410,6 +410,51 @@ function storyModalHTML() {
     '</div></div></div>';
 }
 
+function chatThemeModalHTML(m) {
+  const threadId = (m && m.threadId) || ui.param;
+  const active = (typeof getChatWall === 'function') ? getChatWall(threadId) : null;
+  const presetActive = active && active.type === 'preset' ? active.value : (active ? '' : 'default');
+  return modalHead('Обои чата') +
+    '<div class="modal-body">' +
+      '<p class="small muted">Выберите фон переписки или загрузите своё изображение — как в Telegram. Обои применяются к этому диалогу.</p>' +
+      '<div class="wall-grid">' + CHAT_WALLS.map(w =>
+        '<button type="button" class="wall-item' + (presetActive === w.id ? ' active' : '') + '" data-action="chat-wall-set" data-wall="' + w.id + '"' + (w.bg ? ' style="background:' + esc(w.bg) + '"' : '') + ' aria-label="Обои: ' + esc(w.label) + '"><span>' + esc(w.label) + '</span></button>'
+      ).join('') + '</div>' +
+      '<div class="form-actions" style="margin-top:14px">' +
+        '<label class="btn primary sm">' + icon('image') + 'Свои обои<input class="sr" type="file" accept="image/*" data-upload="chatWall" aria-label="Загрузить свои обои"></label>' +
+        '<button class="btn ghost sm" type="button" data-action="chat-wall-clear">Убрать обои</button>' +
+      '</div>' +
+      '<p class="hint">Свои обои хранятся на этом устройстве и применяются только к выбранному диалогу.</p>' +
+    '</div>';
+}
+
+function videoNoteModalHTML() {
+  const vn = (typeof _vnote !== 'undefined' && _vnote) ? _vnote : { mask: 'none', filter: 'none', state: 'starting', maxDur: 60 };
+  return modalHead('Видеосообщение') +
+    '<div class="modal-body vnote-body">' +
+      '<div class="vnote-stage" id="vnote-stage">' +
+        '<video id="vnote-video" class="vnote-preview" autoplay playsinline muted></video>' +
+        '<div id="vnote-mask" class="vnote-mask" aria-hidden="true"></div>' +
+        '<div id="vnote-status" class="vnote-status" hidden><span class="vnote-dot"></span><span id="vnote-time">0:00</span></div>' +
+      '</div>' +
+      '<div class="vnote-options" id="vnote-options">' +
+        '<div class="vnote-row"><span>Маска</span>' + VNOTE_MASKS.map(md => '<button type="button" class="vnote-chip' + (vn.mask === md.id ? ' active' : '') + '" data-action="vnote-mask" data-mask="' + md.id + '" aria-label="Маска: ' + esc(md.label) + '">' + (md.emoji || esc(md.label)) + '</button>').join('') + '</div>' +
+        '<div class="vnote-row"><span>Фильтр</span>' + VNOTE_FILTERS.map(f => '<button type="button" class="vnote-chip' + (vn.filter === f.id ? ' active' : '') + '" data-action="vnote-filter" data-filter="' + f.id + '">' + esc(f.label) + '</button>').join('') + '</div>' +
+      '</div>' +
+      '<div class="vnote-controls" id="vnote-controls">' +
+        '<button class="btn ghost sm" type="button" id="vnote-torch" data-action="vnote-torch">' + icon('flash') + 'Вспышка</button>' +
+        '<button class="btn primary vnote-rec" type="button" id="vnote-record" data-action="vnote-start">' + icon('video') + 'Записать</button>' +
+        '<button class="btn ghost sm" type="button" id="vnote-pause" data-action="vnote-pause" hidden>' + icon('pause') + 'Пауза</button>' +
+        '<button class="btn soft sm" type="button" id="vnote-stop" data-action="vnote-stop" hidden>' + icon('square') + 'Завершить</button>' +
+      '</div>' +
+      '<div class="vnote-send" id="vnote-send" hidden>' +
+        '<button class="btn primary" type="button" data-action="vnote-send">' + icon('send') + 'Отправить</button>' +
+        '<button class="btn ghost" type="button" data-action="vnote-retake">' + icon('camera') + 'Переснять</button>' +
+      '</div>' +
+      '<p class="hint" id="vnote-hint">Кружок до 60 секунд. Выберите маску и фильтр, при необходимости включите вспышку.</p>' +
+    '</div>';
+}
+
 function followsModalHTML(m) {
   const u = userById(m && m.id ? m.id : state.currentUserId);
   const isFollowing = !!(m && m.kind === 'following');
