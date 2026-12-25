@@ -86,6 +86,30 @@ function nextMediaSpeed(key) {
 function applyMediaRate(el, rate) {
   try { el.playbackRate = rate; el.preservesPitch = true; el.webkitPreservesPitch = true; el.mozPreservesPitch = true; } catch (e) { /* ignore */ }
 }
+function isVideoRef(url) {
+  const s = String(url || '');
+  return /^data:video\//i.test(s) || /\.(mp4|webm|mov|m4v)([?#]|$)/i.test(s);
+}
+function getMyStickers() {
+  try { const a = JSON.parse(localStorage.getItem('bloom-my-stickers-v1') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function saveMyStickers(arr) {
+  try { localStorage.setItem('bloom-my-stickers-v1', JSON.stringify((arr || []).slice(0, 18))); return true; } catch (e) { return false; }
+}
+function customStickerUrl(text) {
+  const s = String(text || '').trim();
+  if (s.indexOf('[[stk:') === 0 && s.slice(-2) === ']]') return s.slice(6, -2);
+  return '';
+}
+function isAnySticker(text) { return !!isNYSticker(text) || !!customStickerUrl(text); }
+function getProfileStatus(userId) {
+  if (!userId) return null;
+  try { const raw = localStorage.getItem('bloom-status-' + userId); if (!raw) return null; const s = JSON.parse(raw); return (s && s.text) ? s : null; } catch (e) { return null; }
+}
+function setProfileStatus(userId, status) {
+  if (!userId) return;
+  try { if (!status) localStorage.removeItem('bloom-status-' + userId); else localStorage.setItem('bloom-status-' + userId, JSON.stringify(status)); } catch (e) { /* ignore */ }
+}
 function followersCount(id) { return state.users.filter(u => (u.following || []).includes(id)).length; }
 function reviewsOf(sellerId) { return state.reviews.filter(r => r.sellerId === sellerId); }
 function avgRating(sellerId) {
