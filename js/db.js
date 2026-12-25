@@ -76,6 +76,7 @@ function applySnapshot(s) {
     id: p.id, name: p.name || 'Автор', handle: p.handle || 'author', tone: hashStr(p.id) % 8,
     bio: p.bio || '', dirs: Array.isArray(p.dirs) ? p.dirs : [], links: Array.isArray(p.links) ? p.links : [],
     avatar: p.avatar_url || null,
+    flags: (p.flags && typeof p.flags === 'object') ? p.flags : {},
     following: (followingBy[p.id] || []).map(f => f.following_id),
     saved: p.id === meId ? ((savedBy[meId] || []).map(x => x.post_id)) : [],
     seenStories: p.id === meId ? localSeenStories.slice() : []
@@ -85,7 +86,7 @@ function applySnapshot(s) {
   const posts = (s.posts || []).map(p => ({
     id: p.id, userId: p.user_id, text: p.text || '', images: Array.isArray(p.images) ? p.images : [],
     category: p.category || '', tags: Array.isArray(p.tags) ? p.tags : [], at: Date.parse(p.created_at) || Date.now(),
-    visibility: p.visibility || 'all',
+    visibility: p.visibility || 'all', themeKey: p.theme_key || null, beforeAfter: !!p.before_after,
     likes: (likesBy[p.id] || []).map(l => l.user_id),
     comments: (commentsBy[p.id] || []).map(c => ({ id: c.id, userId: c.user_id, text: c.text, at: Date.parse(c.created_at) || Date.now() }))
   }));
@@ -93,10 +94,10 @@ function applySnapshot(s) {
   const stories = (s.stories || []).filter(x => !x.expires_at || Date.parse(x.expires_at) > now)
     .map(st => ({ id: st.id, userId: st.user_id, ref: st.image_url, caption: st.caption || '', at: Date.parse(st.created_at) || now, views: [] }));
   const works = (s.works || []).map(w => ({ id: w.id, userId: w.user_id, title: w.title, collection: w.collection || 'Без коллекции', category: w.category || '', desc: w.description || '', image: w.image_url, likes: w.likes || 0, at: Date.parse(w.created_at) || now }));
-  const products = (s.products || []).map(p => ({ id: p.id, userId: p.user_id, title: p.title, desc: p.description || '', price: p.price, category: p.category || '', image: p.image_url, at: Date.parse(p.created_at) || now }));
-  const services = (s.services || []).map(sv => ({ id: sv.id, userId: sv.user_id, title: sv.title, desc: sv.description || '', priceFrom: sv.price_from, priceTo: sv.price_to || null, term: sv.term || 'По договорённости', examples: Array.isArray(sv.examples) ? sv.examples : [], at: Date.parse(sv.created_at) || now }));
+  const products = (s.products || []).map(p => ({ id: p.id, userId: p.user_id, title: p.title, desc: p.description || '', price: p.price, category: p.category || '', image: p.image_url, secret: !!p.secret, at: Date.parse(p.created_at) || now }));
+  const services = (s.services || []).map(sv => ({ id: sv.id, userId: sv.user_id, title: sv.title, desc: sv.description || '', priceFrom: sv.price_from, priceTo: sv.price_to || null, term: sv.term || 'По договорённости', examples: Array.isArray(sv.examples) ? sv.examples : [], secret: !!sv.secret, at: Date.parse(sv.created_at) || now }));
   const evBy = groupBy(s.order_events || [], 'order_id');
-  const orders = (s.orders || []).map(o => ({ id: o.id, buyerId: o.buyer_id, sellerId: o.seller_id, kind: o.kind, refId: o.ref_id || null, title: o.title, price: o.price, status: o.status, at: Date.parse(o.created_at) || now, history: (evBy[o.id] || []).map(e => ({ status: e.status, at: Date.parse(e.created_at) || now })) }));
+  const orders = (s.orders || []).map(o => ({ id: o.id, buyerId: o.buyer_id, sellerId: o.seller_id, kind: o.kind, refId: o.ref_id || null, title: o.title, price: o.price, status: o.status, at: Date.parse(o.created_at) || now, history: (evBy[o.id] || []).map(e => ({ status: e.status, at: Date.parse(e.created_at) || now, kind: e.kind || 'status', text: e.text || '', image: e.image_url || null, audio: e.audio_url || null, audioDur: e.audio_dur || 0 })) }));
   const reviews = (s.reviews || []).map(r => ({ id: r.id, orderId: r.order_id, sellerId: r.seller_id, buyerId: r.buyer_id, rating: r.rating, text: r.text, at: Date.parse(r.created_at) || now }));
   const msgsBy = groupBy(s.messages || [], 'conversation_id');
   const readsBy = {};
@@ -128,6 +129,18 @@ function applySnapshot(s) {
   state.users = users; state.posts = posts; state.stories = stories; state.works = works; state.products = products;
   state.services = services; state.orders = orders; state.reviews = reviews; state.threads = threads; state.notifications = notifications;
   state.reports = reports;
+  state.wishes = (s.wishes || []).map(w => ({ id: w.id, userId: w.user_id, title: w.title, desc: w.description || '', budget: w.budget || 0, deadline: w.deadline || '', status: w.status || 'open', at: Date.parse(w.created_at) || now }));
+  const pmm = groupBy(s.pool_members || [], 'pool_id');
+  state.pools = (s.pools || []).map(x => ({ id: x.id, userId: x.user_id, title: x.title, desc: x.description || '', image: x.image_url || null, price: x.price || 0, target: x.target || 3, deadline: Date.parse(x.deadline) || 0, at: Date.parse(x.created_at) || now, members: (pmm[x.id] || []).map(m => m.user_id) }));
+  const bom = groupBy(s.barter_offers || [], 'item_id');
+  state.barterItems = (s.barter_items || []).map(x => ({ id: x.id, userId: x.user_id, title: x.title, desc: x.description || '', image: x.image_url || null, want: x.want || '', status: x.status || 'open', at: Date.parse(x.created_at) || now, offers: (bom[x.id] || []).map(o => ({ id: o.id, userId: o.user_id, text: o.text || '', status: o.status || 'pending', at: Date.parse(o.created_at) || now })) }));
+  const abm = groupBy(s.auction_bids || [], 'auction_id');
+  state.auctions = (s.auctions || []).map(x => ({ id: x.id, userId: x.user_id, title: x.title, desc: x.description || '', image: x.image_url || null, startPrice: x.start_price || 0, step: x.step || 100, endsAt: Date.parse(x.ends_at) || 0, at: Date.parse(x.created_at) || now, bids: (abm[x.id] || []).map(b => ({ id: b.id, userId: b.user_id, amount: b.amount || 0, at: Date.parse(b.created_at) || now })) }));
+  state.passports = (s.passports || []).map(x => ({ id: x.id, number: x.number, orderId: x.order_id || null, authorId: x.author_id, ownerId: x.owner_id, title: x.title || '', story: x.story || '', at: Date.parse(x.created_at) || now }));
+  state.whispers = (s.whispers || []).map(x => ({ id: x.id, toUserId: x.to_user_id, question: x.question || '', answer: x.answer || '', at: Date.parse(x.created_at) || now, answeredAt: Date.parse(x.answered_at) || 0 }));
+  const gpm = groupBy(s.gift_pledges || [], 'wish_id');
+  state.giftWishes = (s.gift_wishes || []).map(x => ({ id: x.id, userId: x.user_id, productId: x.product_id, note: x.note || '', at: Date.parse(x.created_at) || now, pledges: (gpm[x.id] || []).map(p => ({ id: p.id, userId: p.user_id, amount: p.amount || 0, at: Date.parse(p.created_at) || now })) }));
+  state.themeVotes = (s.theme_votes || []).map(x => ({ id: x.id, themeKey: x.theme_key, postId: x.post_id, userId: x.user_id, at: Date.parse(x.created_at) || now }));
 }
 
 async function dataUrlToBlob(dataUrl) {
@@ -273,7 +286,19 @@ const Backend = {
       messages: c.from('messages').select('*').order('created_at', { ascending: true }).limit(3000),
       reads: c.from('conversation_reads').select('*'),
       notifications: c.from('notifications').select('*').eq('user_id', me).order('created_at', { ascending: false }).limit(100),
-      reports: c.from('reports').select('*').eq('user_id', me)
+      reports: c.from('reports').select('*').eq('user_id', me),
+      wishes: c.from('wishes').select('*').order('created_at', { ascending: false }).limit(500),
+      pools: c.from('pools').select('*').order('created_at', { ascending: false }).limit(200),
+      pool_members: c.from('pool_members').select('*').limit(2000),
+      barter_items: c.from('barter_items').select('*').order('created_at', { ascending: false }).limit(200),
+      barter_offers: c.from('barter_offers').select('*').limit(2000),
+      auctions: c.from('auctions').select('*').order('ends_at', { ascending: true }).limit(200),
+      auction_bids: c.from('auction_bids').select('*').order('created_at', { ascending: true }).limit(3000),
+      passports: c.from('passports').select('*').order('created_at', { ascending: false }).limit(500),
+      whispers: c.from('whispers').select('*').order('created_at', { ascending: false }).limit(300),
+      gift_wishes: c.from('gift_wishes').select('*').order('created_at', { ascending: false }).limit(300),
+      gift_pledges: c.from('gift_pledges').select('*').limit(2000),
+      theme_votes: c.from('theme_votes').select('*').limit(5000)
     };
     const keys = Object.keys(q);
     const results = await Promise.all(keys.map(k => q[k]));
@@ -307,7 +332,7 @@ const Backend = {
 
   subscribe() {
     if (this.channel || !this.client || this.mode !== 'supabase') return;
-    const tables = ['profiles', 'follows', 'posts', 'post_likes', 'comments', 'saved_posts', 'stories', 'works', 'products', 'services', 'orders', 'order_events', 'reviews', 'conversations', 'messages', 'conversation_reads', 'notifications'];
+    const tables = ['profiles', 'follows', 'posts', 'post_likes', 'comments', 'saved_posts', 'stories', 'works', 'products', 'services', 'orders', 'order_events', 'reviews', 'conversations', 'messages', 'conversation_reads', 'notifications', 'wishes', 'pools', 'pool_members', 'barter_items', 'barter_offers', 'auctions', 'auction_bids', 'passports', 'whispers', 'gift_wishes', 'gift_pledges', 'theme_votes'];
     try {
       let ch = this.client.channel('bloom-sync');
       tables.forEach(t => { ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => this.scheduleReload()); });
@@ -550,7 +575,7 @@ async function dbPublish(kind, data) {
     if (kind === 'post') {
       const urls = [];
       for (const img of (data.images || [])) urls.push(await uploadImage(img, 'posts'));
-      const res = await c.from('posts').insert({ user_id: me.id, text: data.text || '', images: urls, category: data.category || '', tags: data.tags || [], visibility: data.visibility || 'all' });
+      const res = await c.from('posts').insert({ user_id: me.id, text: data.text || '', images: urls, category: data.category || '', tags: data.tags || [], visibility: data.visibility || 'all', before_after: !!data.beforeAfter, theme_key: data.themeKey || null });
       if (res.error) throw new Error(translateDbError(res.error));
     } else if (kind === 'story') {
       const url = await uploadImage(data.image, 'stories');
@@ -558,21 +583,21 @@ async function dbPublish(kind, data) {
       if (res.error) throw new Error(translateDbError(res.error));
     } else if (kind === 'product') {
       const url = await uploadImage(data.image, 'products');
-      const res = await c.from('products').insert({ user_id: me.id, title: data.title, description: data.desc || '', price: data.price, category: data.category || 'Handmade', image_url: url });
+      const res = await c.from('products').insert({ user_id: me.id, title: data.title, description: data.desc || '', price: data.price, category: data.category || 'Handmade', image_url: url, secret: !!data.secret });
       if (res.error) throw new Error(translateDbError(res.error));
     } else if (kind === 'service') {
       const urls = [];
       for (const img of (data.examples || [])) urls.push(await uploadImage(img, 'services'));
-      const res = await c.from('services').insert({ user_id: me.id, title: data.title, description: data.desc || '', price_from: data.priceFrom, price_to: data.priceTo || null, term: data.term || 'По договорённости', examples: urls });
+      const res = await c.from('services').insert({ user_id: me.id, title: data.title, description: data.desc || '', price_from: data.priceFrom, price_to: data.priceTo || null, term: data.term || 'По договорённости', examples: urls, secret: !!data.secret });
       if (res.error) throw new Error(translateDbError(res.error));
     }
     await Backend.refresh();
     return;
   }
-  if (kind === 'post') state.posts.unshift({ id: uid('p'), userId: me.id, text: data.text || '', images: (data.images || []).slice(), category: data.category || 'Иллюстрация', tags: data.tags || [], at: Date.now(), likes: [], comments: [], visibility: data.visibility || 'all' });
+  if (kind === 'post') state.posts.unshift({ id: uid('p'), userId: me.id, text: data.text || '', images: (data.images || []).slice(), category: data.category || 'Иллюстрация', tags: data.tags || [], at: Date.now(), likes: [], comments: [], visibility: data.visibility || 'all', beforeAfter: !!data.beforeAfter, themeKey: data.themeKey || null });
   else if (kind === 'story') state.stories.unshift({ id: uid('s'), userId: me.id, ref: data.image, caption: (data.caption || '').slice(0, 90), at: Date.now(), views: [] });
-  else if (kind === 'product') state.products.unshift({ id: uid('pr'), userId: me.id, title: data.title, price: data.price, category: data.category || 'Handmade', desc: data.desc || '', image: data.image, at: Date.now() });
-  else if (kind === 'service') state.services.unshift({ id: uid('sv'), userId: me.id, title: data.title, desc: data.desc || '', priceFrom: data.priceFrom, priceTo: data.priceTo || null, term: data.term || 'По договорённости', examples: (data.examples || []).slice(0, 3), at: Date.now() });
+  else if (kind === 'product') state.products.unshift({ id: uid('pr'), userId: me.id, title: data.title, price: data.price, category: data.category || 'Handmade', desc: data.desc || '', image: data.image, secret: !!data.secret, at: Date.now() });
+  else if (kind === 'service') state.services.unshift({ id: uid('sv'), userId: me.id, title: data.title, desc: data.desc || '', priceFrom: data.priceFrom, priceTo: data.priceTo || null, term: data.term || 'По договорённости', examples: (data.examples || []).slice(0, 3), secret: !!data.secret, at: Date.now() });
   save();
 }
 
@@ -824,12 +849,12 @@ async function deleteMyAccount() {
 async function dbUpdateProduct(id, data) {
   const me = meUser(); if (!me) return;
   if (Backend.mode === 'supabase') {
-    const res = await Backend.client.from('products').update({ title: data.title, price: data.price, category: data.category, description: data.desc }).eq('id', id);
+    const res = await Backend.client.from('products').update({ title: data.title, price: data.price, category: data.category, description: data.desc, secret: !!data.secret }).eq('id', id);
     if (res.error) throw new Error(translateDbError(res.error));
     await Backend.refresh(); return;
   }
   const p = state.products.find(x => x.id === id && x.userId === me.id); if (!p) return;
-  p.title = data.title; p.price = data.price; p.category = data.category; p.desc = data.desc; save();
+  p.title = data.title; p.price = data.price; p.category = data.category; p.desc = data.desc; p.secret = !!data.secret; save();
 }
 async function dbDeleteProduct(id) {
   const me = meUser(); if (!me) return;
@@ -843,12 +868,12 @@ async function dbDeleteProduct(id) {
 async function dbUpdateService(id, data) {
   const me = meUser(); if (!me) return;
   if (Backend.mode === 'supabase') {
-    const res = await Backend.client.from('services').update({ title: data.title, description: data.desc, price_from: data.priceFrom, price_to: data.priceTo, term: data.term }).eq('id', id);
+    const res = await Backend.client.from('services').update({ title: data.title, description: data.desc, price_from: data.priceFrom, price_to: data.priceTo, term: data.term, secret: !!data.secret }).eq('id', id);
     if (res.error) throw new Error(translateDbError(res.error));
     await Backend.refresh(); return;
   }
   const s = state.services.find(x => x.id === id && x.userId === me.id); if (!s) return;
-  s.title = data.title; s.desc = data.desc; s.priceFrom = data.priceFrom; s.priceTo = data.priceTo; s.term = data.term; save();
+  s.title = data.title; s.desc = data.desc; s.priceFrom = data.priceFrom; s.priceTo = data.priceTo; s.term = data.term; s.secret = !!data.secret; save();
 }
 async function dbDeleteService(id) {
   const me = meUser(); if (!me) return;
