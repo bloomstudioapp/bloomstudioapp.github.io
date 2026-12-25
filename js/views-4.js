@@ -24,9 +24,9 @@ function settingsView() {
         '</section>' +
         '<section class="card settings-card"><h2>' + icon('bell') + 'Уведомления</h2>' +
           notifRows.map(([k, l]) => '<div class="set-row"><span>' + l + '</span><label class="switch"><input type="checkbox" role="switch" data-setting="notif.' + k + '" ' + (notifAllowed(k) ? 'checked' : '') + ' aria-label="' + l + '"><span class="track"></span></label></div>').join('') +
-          '<div class="set-row"><span>Всплывающие уведомления браузера о новых сообщениях</span>' +
-            '<label class="switch"><input type="checkbox" role="switch" data-setting="browserNotif" ' + ((typeof Notification !== 'undefined' && Notification.permission === 'granted') && state.settings.browserNotif !== false ? 'checked' : '') + ' aria-label="Уведомления браузера"><span class="track"></span></label></div>' +
-          '<p class="hint">Настройки уведомлений действуют на этом устройстве. При включении браузер попросит разрешение на всплывающие уведомления. История — в разделе «Уведомления».</p>' +
+          '<div class="set-row"><span>Уведомления на телефон и компьютер (приходят, даже когда приложение закрыто)</span>' +
+            '<label class="switch"><input type="checkbox" role="switch" data-setting="browserNotif" ' + ((typeof Notification !== 'undefined' && Notification.permission === 'granted') && state.settings.browserNotif !== false ? 'checked' : '') + ' aria-label="Уведомления"><span class="track"></span></label></div>' +
+          '<p class="hint">На Android откройте сайт в Chrome и включите переключатель — разрешите уведомления, когда браузер спросит. На iPhone уведомления работают только у приложения с экрана «Домой»: Safari → «Поделиться» → «На экран „Домой“» (iOS 16.4+), затем запустите Bloom Studio с иконки и включите переключатель уже в нём. В браузерах внутри Telegram и VK push-уведомления не поддерживаются. История — в разделе «Уведомления».</p>' +
         '</section>' +
         '<section class="card settings-card"><h2>' + icon('user') + 'Аккаунт</h2>' +
           '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">' + avatar(me, 44) + '<div style="line-height:1.3;min-width:0"><strong style="display:block;font-size:14.5px">' + esc(me.name) + '</strong><span class="small muted">@' + esc(me.handle) + ' · ' + (isDemo ? 'демо-режим' : 'облако Supabase') + '</span></div></div>' +
