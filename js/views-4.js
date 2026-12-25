@@ -52,8 +52,8 @@ function settingsView() {
           '</div>' +
         '</section>' +
         '<section class="card settings-card"><h2>' + icon('cloud') + 'Приложение</h2>' +
-          '<p class="hint">Bloom Studio можно установить на телефон или компьютер как приложение: оно откроется в отдельном окне и будет работать при слабой сети.</p>' +
-          '<div class="settings-actions"><button class="btn ghost sm" type="button" data-action="install-app">Установить приложение</button></div>' +
+          '<p class="hint">Bloom Studio можно установить на телефон или компьютер как приложение: оно откроется в отдельном окне и будет работать при слабой сети. Обновления проверяются автоматически при запуске и возвращении в приложение; когда выйдет новая версия, появится кнопка «Обновить».</p>' +
+          '<div class="settings-actions"><button class="btn ghost sm" type="button" data-action="install-app">Установить приложение</button><button class="btn ghost sm" type="button" data-action="check-update">Проверить обновления</button></div>' +
         '</section>' +
         '<section class="card settings-card"><h2>' + icon('help') + 'Помощь</h2>' +
           '<p class="hint">Как оформить заказ, что делать без интернета, правила сообщества и горячие клавиши.</p>' +
