@@ -8,6 +8,7 @@ function settingsView() {
   const themes = [['light', 'Светлая', 'sun'], ['dark', 'Тёмная', 'moon'], ['system', 'Как в системе', 'settings']];
   const notifRows = [['follows', 'Новые подписчики'], ['likes', 'Отметки «Нравится»'], ['comments', 'Комментарии и ответы'], ['messages', 'Новые сообщения'], ['orders', 'Обновления заказов'], ['reviews', 'Новые отзывы']];
   const isDemo = Backend.mode === 'demo';
+  try { setTimeout(function () { if (typeof refreshPushStatusUI === 'function') refreshPushStatusUI(); }, 80); } catch (e) { /* ignore */ }
   return '' +
     '<div class="container">' +
       '<div class="page-head"><div><h1>Настройки</h1><p class="sub">Оформление, трафик, уведомления и аккаунт — всё в одном месте.</p></div></div>' +
@@ -26,6 +27,9 @@ function settingsView() {
           notifRows.map(([k, l]) => '<div class="set-row"><span>' + l + '</span><label class="switch"><input type="checkbox" role="switch" data-setting="notif.' + k + '" ' + (notifAllowed(k) ? 'checked' : '') + ' aria-label="' + l + '"><span class="track"></span></label></div>').join('') +
           '<div class="set-row"><span>Уведомления на телефон и компьютер (приходят, даже когда приложение закрыто)</span>' +
             '<label class="switch"><input type="checkbox" role="switch" data-setting="browserNotif" ' + ((typeof Notification !== 'undefined' && Notification.permission === 'granted') && state.settings.browserNotif !== false ? 'checked' : '') + ' aria-label="Уведомления"><span class="track"></span></label></div>' +
+          (isDemo ? '<p class="hint">Сейчас демо-режим: уведомления на телефон не отправляются. Войдите в аккаунт в облачном режиме и включите push.</p>' : '') +
+          '<p class="hint" id="push-status">Проверяем состояние push-уведомлений…</p>' +
+          '<div class="settings-actions"><button class="btn ghost sm" type="button" data-action="push-test">Проверить уведомление</button></div>' +
           '<p class="hint">На Android откройте сайт в Chrome и включите переключатель — разрешите уведомления, когда браузер спросит. На iPhone уведомления работают только у приложения с экрана «Домой»: Safari → «Поделиться» → «На экран „Домой“» (iOS 16.4+), затем запустите Bloom Studio с иконки и включите переключатель уже в нём. В браузерах внутри Telegram и VK push-уведомления не поддерживаются. История — в разделе «Уведомления».</p>' +
         '</section>' +
         '<section class="card settings-card"><h2>' + icon('user') + 'Аккаунт</h2>' +
