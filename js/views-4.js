@@ -111,6 +111,16 @@ function notifPromptModalHTML(m) {
       '<p class="small">Уведомления для этого сайта запрещены в настройках браузера. Чтобы включить их, откройте настройки сайта (значок рядом с адресом или в меню браузера), разрешите уведомления и нажмите «Проверить». На Android это «Настройки сайта → Уведомления», на iPhone — «Настройки → Уведомления» для приложения Bloom Studio.</p>' +
       '<div class="form-actions"><button class="btn primary" type="button" data-action="notif-recheck">Я разрешил — проверить</button><button class="btn ghost" type="button" data-action="notif-later">Понятно</button></div>' +
     '</div>';
+  } else if (mode === 'manual') {
+    body = '<div class="modal-body">' +
+      '<div style="display:flex;gap:14px;align-items:flex-start">' +
+        '<span style="width:48px;height:48px;border-radius:14px;display:grid;place-items:center;flex:none;background:var(--accent-soft);color:var(--accent)">' + icon('bell') + '</span>' +
+        '<div style="min-width:0"><strong style="display:block;font-size:16px;margin-bottom:4px">Включите уведомления в браузере</strong>' +
+        '<span class="small muted">Браузер не показал запрос разрешения. Откройте настройки сайта (значок замка или ползунков рядом с адресом) → «Уведомления» → «Разрешить». На Android это «Настройки сайта → Уведомления», на iPhone — «Настройки → Уведомления» для приложения Bloom Studio. Затем нажмите «Я разрешил — проверить».</span></div>' +
+      '</div>' +
+      '<div class="form-actions" style="margin-top:18px"><button class="btn primary" type="button" data-action="notif-recheck">Я разрешил — проверить</button><button class="btn ghost" type="button" data-action="notif-later">Понятно</button></div>' +
+      '<p class="hint" style="margin-top:10px">Проверить состояние можно в «Настройках → Уведомления».</p>' +
+    '</div>';
   } else if (mode === 'unsupported') {
     body = '<div class="modal-body">' +
       '<p class="small">' + esc(pushUnsupportedHint()) + '</p>' +
