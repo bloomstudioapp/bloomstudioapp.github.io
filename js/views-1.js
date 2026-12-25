@@ -7,6 +7,7 @@ function shellView() {
   const un = guest ? 0 : unreadNotifs(), um = guest ? 0 : unreadMsgs();
   const activeOrders = guest ? 0 : state.orders.filter(o => (o.buyerId === me.id || o.sellerId === me.id) && ['new', 'accepted', 'done'].indexOf(o.status) !== -1).length;
   const theme = resolvedTheme();
+  const ny = (typeof newYearOn === 'function') && newYearOn();
   const tLabel = theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему';
   const allNav = [
     ['home', 'Главная', 'home', 0],
@@ -55,8 +56,9 @@ function shellView() {
 
   return '' +
     '<a class="skip-link" href="#view" data-action="skip-content">Перейти к содержимому</a>' +
-    '<div class="app-shell">' +
-      '<aside class="sidebar" aria-label="Основная навигация">' +
+    (ny ? nySnowHTML() : '') +
+    '<div class="app-shell' + (ny ? ' ny-mode' : '') + '">' +
+      '<aside class="sidebar" aria-label="Основная навигация">' + (ny ? nyGarlandHTML() : '') +
         '<a class="brand" href="#/home" data-nav="home" aria-label="Bloom Studio — на главную"><span class="logo-mark">B.</span><span class="brand-text"><strong>Bloom Studio</strong><span>творческая платформа</span></span></a>' +
         '<nav class="nav">' + sideNav + '</nav>' +
         '<div class="sidebar-foot">' +
@@ -66,7 +68,7 @@ function shellView() {
         '</div>' +
       '</aside>' +
       '<div class="main">' +
-        '<header class="topbar">' +
+        '<header class="topbar">' + (ny ? nyGarlandHTML() : '') +
           '<a class="brand-mini" href="#/home" data-nav="home"><span class="logo-mark">B.</span>Bloom Studio</a>' +
           topActions +
         '</header>' +
@@ -235,6 +237,7 @@ function homeView() {
       '<div class="home-grid">' +
         '<section class="feed-col" aria-label="Лента">' +
           '<div class="page-head" style="margin-bottom:0"><div><h1>Лента</h1><p class="sub">' + (isGuest() ? 'Открытые публикации авторов. Войдите, чтобы подписываться, писать и продавать.' : 'Работы авторов, на которых вы подписаны, и то, что стоит заметить.') + '</p></div></div>' +
+          (typeof nyBannerHTML === 'function' && newYearOn() ? nyBannerHTML() : '') +
           '<div class="stories" aria-label="Истории">' +
             (!isGuest() ? '<button class="story story-add" type="button" data-action="quick-create" data-tab="story" aria-label="Добавить историю"><span class="story-ring">' + icon('plus') + '</span><span class="nm">Добавить</span></button>' : '') +
             storiesHtml +
