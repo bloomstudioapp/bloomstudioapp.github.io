@@ -111,6 +111,7 @@ function applySnapshot(s) {
       const at = Date.parse(m.created_at) || now;
       return {
         id: m.id, from: m.sender_id, text: m.text || '', image: m.image_url || null,
+        audio: m.audio_url || null, audioDur: m.audio_dur || 0,
         ref: (m.ref_type && m.ref_id) ? { type: m.ref_type, id: m.ref_id } : null,
         reply: m.reply || null,
         at: at, status: 'sent',
@@ -130,12 +131,14 @@ function applySnapshot(s) {
 }
 
 async function dataUrlToBlob(dataUrl) {
-  const m = /^data:([^;]+);base64,(.+)$/.exec(String(dataUrl || ''));
-  if (!m) return null;
-  const bin = atob(m[2]);
+  const s = String(dataUrl || '');
+  const at = s.indexOf(';base64,');
+  if (!/^data:/.test(s) || at < 0) return null;
+  const mime = s.slice(5, at).split(';')[0] || 'image/jpeg';
+  const bin = atob(s.slice(at + 8));
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type: m[1] || 'image/jpeg' });
+  return new Blob([bytes], { type: mime });
 }
 async function uploadImage(dataUrl, folder) {
   if (!Backend.client || !state.currentUserId) throw new Error('Нет подключения к серверу.');
@@ -144,6 +147,19 @@ async function uploadImage(dataUrl, folder) {
   if (!blob) throw new Error('Не удалось подготовить изображение.');
   const path = state.currentUserId + '/' + (folder || 'misc') + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
   const up = await Backend.client.storage.from('bloom').upload(path, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' });
+  if (up.error) throw new Error('Storage: ' + translateDbError(up.error));
+  const pub = Backend.client.storage.from('bloom').getPublicUrl(path);
+  return pub.data.publicUrl;
+}
+async function uploadVoice(dataUrl, folder) {
+  if (!Backend.client || !state.currentUserId) throw new Error('Нет подключения к серверу.');
+  if (!/^data:/.test(String(dataUrl || ''))) return dataUrl;
+  const blob = await dataUrlToBlob(dataUrl);
+  if (!blob) throw new Error('Не удалось подготовить запись.');
+  const mime = blob.type || 'audio/webm';
+  const ext = /mp4/.test(mime) ? 'm4a' : /ogg/.test(mime) ? 'ogg' : 'webm';
+  const path = state.currentUserId + '/' + (folder || 'voice') + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+  const up = await Backend.client.storage.from('bloom').upload(path, blob, { contentType: mime, upsert: false, cacheControl: '31536000' });
   if (up.error) throw new Error('Storage: ' + translateDbError(up.error));
   const pub = Backend.client.storage.from('bloom').getPublicUrl(path);
   return pub.data.publicUrl;
@@ -356,10 +372,12 @@ const Backend = {
 
   async sendMessageRemote(threadId, m) {
     const c = this.client, me = state.currentUserId;
-    let image_url = null;
+    let image_url = null, audio_url = null;
     if (m.image) image_url = await uploadImage(m.image, 'chat');
+    if (m.voice && m.voice.data) audio_url = await uploadVoice(m.voice.data, 'voice');
     const row = {
       conversation_id: threadId, sender_id: me, text: m.text || '', image_url: image_url,
+      audio_url: audio_url, audio_dur: (m.voice && m.voice.dur) ? Math.round(m.voice.dur) : null,
       ref_type: (m.ref && m.ref.type) || null, ref_id: (m.ref && m.ref.id) || null,
       reply: m.reply || null
     };
@@ -696,7 +714,7 @@ async function dbSendMessage(threadId, payload) {
     await Backend.refresh();
     return true;
   }
-  t.messages.push({ id: uid('m'), from: me.id, text: payload.text || '', image: payload.image || null, ref: payload.ref || null, reply: payload.reply || null, at: Date.now(), status: 'sent' });
+  t.messages.push({ id: uid('m'), from: me.id, text: payload.text || '', image: payload.image || null, audio: (payload.voice && payload.voice.data) || null, audioDur: (payload.voice && payload.voice.dur) || 0, ref: payload.ref || null, reply: payload.reply || null, at: Date.now(), status: 'sent' });
   save();
   return true;
 }
