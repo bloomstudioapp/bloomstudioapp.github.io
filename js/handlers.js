@@ -554,6 +554,35 @@ const ACTIONS = {
   },
   async 'notif-read-all'() { await dbMarkAllNotifsRead(); },
 
+  /* Проверка push-уведомлений на этом устройстве */
+  async 'push-test'() {
+    if (typeof Backend === 'undefined' || Backend.mode !== 'supabase' || !state.currentUserId || !Backend.client) {
+      toast('Сейчас демо-режим: уведомления на телефон не отправляются. Войдите в аккаунт и повторите.');
+      return;
+    }
+    let res = { ok: false };
+    try { res = await enablePushSubscription(true); } catch (e) { res = { ok: false, reason: 'error', error: (e && e.message) || String(e) }; }
+    if (!res || !res.ok) {
+      if (typeof refreshPushStatusUI === 'function') refreshPushStatusUI();
+      if (res && res.reason === 'save') { toast('Не удалось сохранить подписку на сервере: ' + ((res && res.error) || 'ошибка')); return; }
+      if (res && res.reason === 'denied') { toast('Уведомления запрещены в настройках браузера или телефона для этого сайта.'); return; }
+      if (res && res.reason === 'unsupported' && typeof pushUnsupportedHint === 'function') { toast(pushUnsupportedHint()); return; }
+      toast('Не удалось включить push: ' + ((res && res.error) || 'проверьте интернет и попробуйте снова.'));
+      return;
+    }
+    try {
+      const base = { user_id: state.currentUserId, actor_id: null, type: 'test', text: 'Проверочное уведомление из Bloom Studio — всё работает!', link: 'notifications' };
+      let ins = await Backend.client.from('notifications').insert(base);
+      if (ins && ins.error) ins = await Backend.client.from('notifications').insert(Object.assign({}, base, { actor_id: state.currentUserId }));
+      if (ins && ins.error) { toast('Ошибка отправки проверки: ' + (ins.error.message || 'ошибка')); return; }
+      toast('Проверочное уведомление отправлено — оно должно прийти на телефон в течение нескольких секунд.');
+      try { Backend.refresh(); } catch (e) { /* ignore */ }
+    } catch (e) {
+      toast('Ошибка отправки проверки: ' + ((e && e.message) || e));
+    }
+    if (typeof refreshPushStatusUI === 'function') setTimeout(refreshPushStatusUI, 300);
+  },
+
   /* PWA: установка приложения */
   'install-app'() {
     const p = window.__bloomInstallPrompt;
@@ -872,17 +901,20 @@ document.addEventListener('change', async function (e) {
           state.settings.browserNotif = false; save(); render();
           if (res && res.reason === 'denied') toast('Уведомления запрещены в настройках браузера. Разрешите их для этого сайта и попробуйте снова.');
           else if (res && res.reason === 'prompt') toast('Нужно разрешить уведомления в запросе браузера.');
+          else if (res && res.reason === 'save') toast('Подписка создана, но не сохранилась на сервере: ' + ((res && res.error) || 'ошибка') + '. Проверьте вход в аккаунт и интернет.');
           else if (res && res.reason === 'unsupported' && typeof pushUnsupportedHint === 'function') toast(pushUnsupportedHint());
-          else toast('Не удалось включить уведомления. Проверьте интернет и попробуйте снова.');
+          else toast('Не удалось включить уведомления: ' + ((res && res.error) || 'проверьте интернет и попробуйте снова.'));
+          if (typeof refreshPushStatusUI === 'function') setTimeout(refreshPushStatusUI, 50);
           return;
         }
         state.settings.browserNotif = true; save(); render();
-        toast(Backend.mode === 'supabase' ? 'Уведомления включены — они придут, даже когда приложение закрыто.' : 'Уведомления включены на этом устройстве.');
+        toast(Backend.mode === 'supabase' ? 'Уведомления включены — они придут, даже когда приложение закрыто.' : 'Уведомления включены только при открытом приложении (демо-режим). Для push на телефон войдите в аккаунт.');
       } else {
         state.settings.browserNotif = false; save();
         if (typeof disablePushSubscription === 'function') { try { await disablePushSubscription(); } catch (e) { /* ignore */ } }
         render();
       }
+      if (typeof refreshPushStatusUI === 'function') setTimeout(refreshPushStatusUI, 50);
     } else if (key.indexOf('notif.') === 0) {
       state.settings.notif[key.slice(6)] = val; save();
     }
