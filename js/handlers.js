@@ -4,56 +4,383 @@
 let _storyTimer = null;
 function clearStoryTimer() { if (_storyTimer) { clearTimeout(_storyTimer); _storyTimer = null; } }
 
-/* ---------- голосовые сообщения: запись с микрофона ---------- */
+/* ---------- голосовые сообщения: запись и воспроизведение ---------- */
 let _voiceRec = null;
-async function startVoiceRec() {
+let _voiceHold = null;
+let _voicePendingHold = null;
+let _voiceAudio = null, _voiceAudioId = null, _voiceAudioDur = 0;
+let _vnote = null;
+
+function voiceElapsedMs(r) {
+  if (!r) return 0;
+  return Math.max(0, (r.elapsedBefore || 0) + (r.paused ? 0 : (Date.now() - (r.startedAt || Date.now()))));
+}
+function syncVoiceRecUI() {
+  const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
+  const mic = document.querySelector('.composer-bar .mic-btn');
+  if (mic) {
+    mic.classList.toggle('rec', !!ui.rec);
+    mic.innerHTML = icon(ui.rec ? 'square' : 'mic');
+    mic.setAttribute('aria-label', ui.rec ? 'Идёт запись голосового сообщения' : 'Записать голосовое сообщение');
+    mic.setAttribute('aria-pressed', ui.rec ? 'true' : 'false');
+    mic.setAttribute('title', ui.rec ? 'Идёт запись' : 'Удерживайте — голосовое');
+  }
+}
+function pickAudioMime() {
+  if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
+  const list = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  for (let i = 0; i < list.length; i++) { try { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) { /* ignore */ } }
+  return '';
+}
+async function startVoiceRec(opts) {
+  opts = opts || {};
   if (_voiceRec) return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
     toast('Запись голоса не поддерживается этим браузером.');
+    _voiceHold = null; _voicePendingHold = null;
     return;
   }
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch (e) { toast('Не удалось получить доступ к микрофону. Разрешите его в настройках браузера.'); return; }
+  catch (e) { _voiceHold = null; _voicePendingHold = null; toast('Не удалось получить доступ к микрофону. Разрешите его в настройках браузера.'); return; }
   let mr;
-  try { mr = new MediaRecorder(stream); }
-  catch (e) { try { stream.getTracks().forEach(t => t.stop()); } catch (e2) { /* ignore */ } toast('Не удалось начать запись.'); return; }
-  const rec = { recorder: mr, stream: stream, chunks: [], startedAt: Date.now(), timer: null, cancelled: false, threadId: ui.param };
+  try { const mime = pickAudioMime(); mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
+  catch (e) { try { stream.getTracks().forEach(t => { if (t.stop) t.stop(); }); } catch (e2) { /* ignore */ } _voiceHold = null; _voicePendingHold = null; toast('Не удалось начать запись.'); return; }
+  const rec = { recorder: mr, stream: stream, chunks: [], startedAt: Date.now(), elapsedBefore: 0, paused: false, timer: null, cancelled: false, threadId: opts.threadId || ui.param, locked: !!opts.locked, autoSend: false };
   mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) rec.chunks.push(ev.data); };
   mr.onstop = function () {
     if (rec.timer) { clearInterval(rec.timer); rec.timer = null; }
+    try { (rec.stream.getTracks() || []).forEach(t => { if (t.stop) t.stop(); }); } catch (e) { /* ignore */ }
     if (rec.cancelled) return;
-    const dur = Math.max(1, Math.round((Date.now() - rec.startedAt) / 1000));
+    const dur = Math.max(1, Math.round((rec.elapsedBefore || 0) / 1000));
     const blob = new Blob(rec.chunks, { type: mr.mimeType || 'audio/webm' });
     if (!blob.size) { toast('Запись пустая — попробуйте ещё раз.'); return; }
     const fr = new FileReader();
     fr.onload = function () {
-      ui.voice = { data: String(fr.result), dur: dur, threadId: rec.threadId };
-      const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
-      const mi = $('#msg-input'); if (mi) { try { mi.focus(); } catch (e) { /* ignore */ } }
-      if (typeof onVoiceReady === 'function') { try { onVoiceReady(); } catch (e2) { /* ignore */ } }
+      const voice = { data: String(fr.result), dur: dur, threadId: rec.threadId };
+      if (rec.autoSend) {
+        if (typeof sendVoiceNow === 'function') sendVoiceNow(rec.threadId, voice);
+      } else {
+        ui.voice = voice;
+        syncVoiceRecUI();
+        if (typeof onVoiceReady === 'function') { try { onVoiceReady(); } catch (e2) { /* ignore */ } }
+      }
     };
     fr.onerror = function () { toast('Не удалось сохранить запись.'); };
     fr.readAsDataURL(blob);
   };
   _voiceRec = rec;
-  ui.rec = { startedAt: rec.startedAt, threadId: rec.threadId };
-  mr.start();
+  ui.rec = { startedAt: rec.startedAt, elapsedBefore: 0, paused: false, locked: rec.locked, cancelIntent: false, threadId: rec.threadId };
+  try { mr.start(200); } catch (e) { _voiceRec = null; ui.rec = null; try { stream.getTracks().forEach(t => { if (t.stop) t.stop(); }); } catch (e2) { /* ignore */ } toast('Не удалось начать запись.'); return; }
   rec.timer = setInterval(function () {
+    if (!_voiceRec || _voiceRec !== rec || rec.paused) return;
     const el = $('#rec-time');
-    if (el) el.textContent = fmtDur(Math.round((Date.now() - rec.startedAt) / 1000));
+    if (el) el.textContent = fmtDur(Math.floor(voiceElapsedMs(rec) / 1000));
   }, 250);
-  const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
+  if (_voicePendingHold) {
+    const h = _voicePendingHold; _voicePendingHold = null;
+    if (h.cancel) { stopVoiceRec(true); return; }
+    rec.locked = true; ui.rec.locked = true;
+  }
+  syncVoiceRecUI();
 }
-function stopVoiceRec(cancel) {
+function stopVoiceRec(cancel, autoSend) {
   const r = _voiceRec; if (!r) return;
   _voiceRec = null;
   r.cancelled = !!cancel;
+  r.autoSend = !!autoSend;
+  r.elapsedBefore = voiceElapsedMs(r);
+  r.paused = true;
   if (r.timer) { clearInterval(r.timer); r.timer = null; }
   try { if (r.recorder && r.recorder.state !== 'inactive') r.recorder.stop(); } catch (e) { /* ignore */ }
-  try { (r.stream.getTracks() || []).forEach(t => t.stop()); } catch (e) { /* ignore */ }
+  try { (r.stream.getTracks() || []).forEach(t => { if (t.stop) t.stop(); }); } catch (e) { /* ignore */ }
   ui.rec = null;
-  const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
+  _voiceHold = null; _voicePendingHold = null;
+  syncVoiceRecUI();
+}
+function toggleVoiceRecPause() {
+  const r = _voiceRec; if (!r) return;
+  if (r.paused) {
+    try { if (r.recorder && r.recorder.state === 'paused' && r.recorder.resume) r.recorder.resume(); } catch (e) { /* ignore */ }
+    r.paused = false; r.startedAt = Date.now();
+    if (ui.rec) { ui.rec.paused = false; ui.rec.startedAt = r.startedAt; }
+  } else {
+    if (!r.recorder || typeof r.recorder.pause !== 'function') { toast('Пауза при записи не поддерживается этим браузером.'); return; }
+    r.elapsedBefore += Date.now() - r.startedAt;
+    try { r.recorder.pause(); } catch (e) { /* ignore */ }
+    r.paused = true;
+    if (ui.rec) { ui.rec.paused = true; ui.rec.elapsedBefore = r.elapsedBefore; }
+  }
+  syncVoiceRecUI();
+}
+function resetVoiceBtn(btn, dur) {
+  if (!btn) return;
+  btn.classList.remove('playing');
+  const ic = btn.querySelector('.vp-ic'); if (ic) ic.innerHTML = icon('play');
+  const bd = btn.querySelector('.vp-dur'); if (bd) bd.textContent = fmtDur(dur || 0);
+  const bars = btn.querySelectorAll('.vp-bars i');
+  for (let i = 0; i < bars.length; i++) bars[i].classList.remove('on');
+}
+function stopVoicePlayback() {
+  if (_voiceAudio) { try { _voiceAudio.pause(); } catch (e) { /* ignore */ } }
+  if (_voiceAudioId) {
+    const btn = document.querySelector('.voice-play[data-id="' + _voiceAudioId + '"]');
+    resetVoiceBtn(btn, _voiceAudioDur);
+  }
+  _voiceAudio = null; _voiceAudioId = null; _voiceAudioDur = 0;
+}
+function toggleVoicePlayback(el) {
+  const thread = state.threads.find(x => x.id === el.dataset.thread); if (!thread) return;
+  const m = thread.messages.find(x => x.id === el.dataset.id); if (!m || !m.audio) return;
+  if (_voiceAudio && _voiceAudioId === m.id) {
+    if (_voiceAudio.paused) {
+      _voiceAudio.play().then(function () {
+        el.classList.add('playing');
+        const ic = el.querySelector('.vp-ic'); if (ic) ic.innerHTML = icon('pause');
+      }).catch(function () { toast('Не удалось воспроизвести голосовое сообщение.'); });
+    } else {
+      _voiceAudio.pause();
+      el.classList.remove('playing');
+      const ic = el.querySelector('.vp-ic'); if (ic) ic.innerHTML = icon('play');
+    }
+    return;
+  }
+  stopVoicePlayback();
+  document.querySelectorAll('.circle-msg video').forEach(function (v) {
+    if (!v.paused) { try { v.pause(); } catch (e) { /* ignore */ } }
+    const b = v.closest ? v.closest('.circle-msg') : null; if (b) b.classList.remove('playing');
+  });
+  const a = new Audio(m.audio);
+  _voiceAudio = a; _voiceAudioId = m.id; _voiceAudioDur = m.audioDur || 0;
+  const btn = el;
+  const bars = btn.querySelectorAll('.vp-bars i');
+  a.addEventListener('timeupdate', function () {
+    const d = (a.duration && isFinite(a.duration) && a.duration > 0) ? a.duration : (m.audioDur || 1);
+    const prog = Math.max(0, Math.min(1, a.currentTime / d));
+    const n = Math.round(prog * bars.length);
+    for (let i = 0; i < bars.length; i++) bars[i].classList.toggle('on', i < n);
+    const bd = btn.querySelector('.vp-dur');
+    if (bd) bd.textContent = fmtDur(Math.max(0, Math.ceil(d - a.currentTime)));
+  });
+  a.addEventListener('ended', function () {
+    resetVoiceBtn(btn, m.audioDur || 0);
+    if (_voiceAudio === a) { _voiceAudio = null; _voiceAudioId = null; _voiceAudioDur = 0; }
+  });
+  a.addEventListener('error', function () { toast('Не удалось воспроизвести голосовое сообщение.'); resetVoiceBtn(btn, m.audioDur || 0); });
+  a.play().then(function () {
+    btn.classList.add('playing');
+    const ic = btn.querySelector('.vp-ic'); if (ic) ic.innerHTML = icon('pause');
+  }).catch(function () { toast('Не удалось воспроизвести голосовое сообщение.'); resetVoiceBtn(btn, m.audioDur || 0); });
+}
+function circleVideoToggle(el) {
+  const btn = el; const vid = btn.querySelector('video'); if (!vid) return;
+  if (!vid.paused) { vid.pause(); btn.classList.remove('playing'); return; }
+  stopVoicePlayback();
+  document.querySelectorAll('.circle-msg video').forEach(function (v) {
+    if (v !== vid && !v.paused) { try { v.pause(); } catch (e) { /* ignore */ } }
+    const b = v.closest ? v.closest('.circle-msg') : null; if (b && v !== vid) b.classList.remove('playing');
+  });
+  if (_voiceRec) stopVoiceRec(true);
+  try { vid.muted = false; } catch (e) { /* ignore */ }
+  vid.onended = function () { btn.classList.remove('playing'); };
+  const p = vid.play();
+  btn.classList.add('playing');
+  if (p && p.catch) p.catch(function () { btn.classList.remove('playing'); toast('Не удалось воспроизвести видеосообщение.'); });
+}
+
+/* ---------- видеосообщения-кружки ---------- */
+function pickVideoMime() {
+  if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
+  const list = ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm', 'video/mp4'];
+  for (let i = 0; i < list.length; i++) { try { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) { /* ignore */ } }
+  return '';
+}
+function vnoteMaskDef(id) { return VNOTE_MASKS.find(x => x.id === id) || VNOTE_MASKS[0]; }
+function vnoteFilterDef(id) { return VNOTE_FILTERS.find(x => x.id === id) || VNOTE_FILTERS[0]; }
+function videoNoteSyncUI() {
+  const vn = _vnote; if (!vn) return;
+  const setHidden = function (id, hidden) { const el = document.getElementById(id); if (el) el.hidden = !!hidden; };
+  const stage = document.getElementById('vnote-stage');
+  if (stage) stage.classList.toggle('recording', vn.state === 'recording' || vn.state === 'paused');
+  setHidden('vnote-status', !(vn.state === 'recording' || vn.state === 'paused'));
+  const recBtn = document.getElementById('vnote-record');
+  if (recBtn) { recBtn.hidden = !(vn.state === 'idle' || vn.state === 'preview'); recBtn.disabled = vn.state === 'starting' || !vn.stream; recBtn.innerHTML = icon('video') + 'Записать'; }
+  const pauseBtn = document.getElementById('vnote-pause');
+  if (pauseBtn) { pauseBtn.hidden = !(vn.state === 'recording' || vn.state === 'paused'); pauseBtn.innerHTML = icon(vn.state === 'paused' ? 'play' : 'pause') + (vn.state === 'paused' ? 'Продолжить' : 'Пауза'); }
+  const stopBtn = document.getElementById('vnote-stop'); if (stopBtn) stopBtn.hidden = !(vn.state === 'recording' || vn.state === 'paused');
+  setHidden('vnote-send', vn.state !== 'preview');
+  const torchBtn = document.getElementById('vnote-torch'); if (torchBtn) { torchBtn.classList.toggle('active', !!vn.torch); torchBtn.disabled = vn.state === 'preview' || vn.state === 'finishing'; }
+  const hint = document.getElementById('vnote-hint');
+  if (hint) hint.textContent = vn.state === 'preview' ? 'Просмотрите кружок и нажмите «Отправить».' : (vn.state === 'paused' ? 'Запись на паузе — нажмите «Продолжить» или «Завершить».' : (vn.state === 'recording' ? 'Идёт запись кружка. До ' + Math.round(vn.maxDur) + ' сек.' : 'Кружок до ' + Math.round(vn.maxDur) + ' секунд. Выберите маску и фильтр, при необходимости включите вспышку.'));
+  const maskEl = document.getElementById('vnote-mask');
+  if (maskEl && vn.state !== 'preview') { const md = vnoteMaskDef(vn.mask); maskEl.textContent = md.emoji || ''; }
+  const videoEl = document.getElementById('vnote-video');
+  if (videoEl && vn.state !== 'preview') { try { videoEl.style.filter = vnoteFilterDef(vn.filter).css; } catch (e) { /* ignore */ } }
+  document.querySelectorAll('#vnote-options [data-action="vnote-mask"]').forEach(function (b) { b.classList.toggle('active', b.dataset.mask === vn.mask); });
+  document.querySelectorAll('#vnote-options [data-action="vnote-filter"]').forEach(function (b) { b.classList.toggle('active', b.dataset.filter === vn.filter); });
+}
+async function openVideoNote() {
+  if (ui.view !== 'messages' || !ui.param) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Камера недоступна в этом браузере.'); return; }
+  if (typeof MediaRecorder === 'undefined') { toast('Запись видео не поддерживается этим браузером.'); return; }
+  if (_voiceRec) stopVoiceRec(true);
+  stopVoicePlayback();
+  closeVideoNote(true);
+  ui.emojiOpen = false;
+  ui.modal = { type: 'video-note', threadId: ui.param };
+  const vn = { threadId: ui.param, state: 'starting', mask: 'none', filter: 'none', torch: false, facing: 'user', chunks: [], elapsedBefore: 0, startedAt: 0, dur: 0, durSec: 0, maxDur: 60, stream: null, recStream: null, recorder: null, timer: null, raf: 0, canvas: null, ctx: null, blobUrl: '', dataUrl: '', mime: '', blob: null };
+  _vnote = vn;
+  renderModal();
+  await initVideoNoteCamera();
+}
+async function initVideoNoteCamera() {
+  const vn = _vnote; if (!vn) return;
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: vn.facing, width: { ideal: 640 }, height: { ideal: 640 } }, audio: true }); }
+  catch (e) {
+    if (_vnote !== vn) return;
+    toast('Не удалось открыть камеру или микрофон: ' + ((e && e.message) || e));
+    closeVideoNote(true);
+    if (ui.modal && ui.modal.type === 'video-note') { ui.modal = null; renderModal(); }
+    return;
+  }
+  if (_vnote !== vn) { try { stream.getTracks().forEach(t => { if (t.stop) t.stop(); }); } catch (e) { /* ignore */ } return; }
+  vn.stream = stream; vn.state = 'idle';
+  const v = document.getElementById('vnote-video');
+  if (v) { try { v.srcObject = stream; v.muted = true; v.controls = false; } catch (e) { /* ignore */ } try { await v.play(); } catch (e) { /* ignore */ } }
+  videoNoteSyncUI();
+}
+function closeVideoNote() {
+  const vn = _vnote; if (!vn) return;
+  _vnote = null;
+  if (vn.timer) { clearInterval(vn.timer); vn.timer = null; }
+  if (vn.raf) { try { cancelAnimationFrame(vn.raf); } catch (e) { /* ignore */ } vn.raf = 0; }
+  try { if (vn.recorder && vn.recorder.state !== 'inactive') vn.recorder.stop(); } catch (e) { /* ignore */ }
+  try { if (vn.stream && vn.stream.getTracks) vn.stream.getTracks().forEach(t => { if (t.stop) t.stop(); }); } catch (e) { /* ignore */ }
+  try { if (vn.recStream && vn.recStream.getTracks) vn.recStream.getTracks().forEach(t => { if (t.stop) t.stop(); }); } catch (e) { /* ignore */ }
+  try { if (vn.blobUrl) URL.revokeObjectURL(vn.blobUrl); } catch (e) { /* ignore */ }
+  const v = document.getElementById('vnote-video'); if (v) { try { v.pause(); v.srcObject = null; } catch (e) { /* ignore */ } }
+}
+function startVideoNoteRecording() {
+  const vn = _vnote; if (!vn || vn.state !== 'idle' || !vn.stream) return;
+  const audioTracks = vn.stream.getAudioTracks ? vn.stream.getAudioTracks() : [];
+  let recStream = vn.stream, canvas = null, ctx = null;
+  try {
+    if (typeof HTMLCanvasElement !== 'undefined' && HTMLCanvasElement.prototype && HTMLCanvasElement.prototype.captureStream) {
+      canvas = document.createElement('canvas'); canvas.width = 480; canvas.height = 480; ctx = canvas.getContext('2d');
+      const cs = canvas.captureStream(30);
+      recStream = new MediaStream();
+      cs.getVideoTracks().forEach(t => recStream.addTrack(t));
+      audioTracks.forEach(t => recStream.addTrack(t));
+      const videoEl = document.getElementById('vnote-video');
+      const draw = function () {
+        if (!_vnote || _vnote !== vn) return;
+        if (videoEl && videoEl.readyState >= 2 && ctx) {
+          const vw = videoEl.videoWidth || 480, vh = videoEl.videoHeight || 480;
+          const side = Math.min(vw, vh), sx = (vw - side) / 2, sy = (vh - side) / 2;
+          ctx.clearRect(0, 0, 480, 480);
+          ctx.save();
+          try { ctx.filter = vnoteFilterDef(vn.filter).css; } catch (e) { /* ignore */ }
+          ctx.drawImage(videoEl, sx, sy, side, side, 0, 0, 480, 480);
+          ctx.restore();
+          const md = vnoteMaskDef(vn.mask);
+          if (md.emoji) {
+            ctx.save();
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.font = (md.size || 170) + 'px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+            ctx.fillText(md.emoji, 240, md.y || 240);
+            ctx.restore();
+          }
+        }
+        vn.raf = requestAnimationFrame(draw);
+      };
+      vn.canvas = canvas; vn.ctx = ctx; vn.raf = requestAnimationFrame(draw);
+    }
+  } catch (e) { canvas = null; recStream = vn.stream; if (vn.raf) { try { cancelAnimationFrame(vn.raf); } catch (e2) { /* ignore */ } vn.raf = 0; } }
+  let mr = null;
+  try {
+    const mime = pickVideoMime();
+    const opts = { videoBitsPerSecond: 550000, audioBitsPerSecond: 64000 };
+    if (mime) opts.mimeType = mime;
+    mr = new MediaRecorder(recStream, opts);
+  } catch (e) {
+    try { const mime2 = pickVideoMime(); mr = mime2 ? new MediaRecorder(recStream, { mimeType: mime2 }) : new MediaRecorder(recStream); } catch (e2) { mr = null; }
+  }
+  if (!mr) { toast('Не удалось начать запись видео.'); if (vn.raf) { try { cancelAnimationFrame(vn.raf); } catch (e) { /* ignore */ } vn.raf = 0; } return; }
+  vn.recorder = mr; vn.recStream = recStream; vn.chunks = []; vn.state = 'recording'; vn.startedAt = Date.now(); vn.elapsedBefore = 0; vn.dur = 0;
+  mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) vn.chunks.push(ev.data); };
+  mr.onstop = function () { finishVideoNoteRecording(vn, mr); };
+  try { mr.start(250); } catch (e) { vn.state = 'idle'; toast('Не удалось начать запись.'); return; }
+  vn.timer = setInterval(function () {
+    if (_vnote !== vn || vn.state === 'paused') return;
+    const ms = vn.elapsedBefore + (Date.now() - vn.startedAt);
+    vn.dur = ms;
+    const el = document.getElementById('vnote-time'); if (el) el.textContent = fmtDur(Math.floor(ms / 1000));
+    if (ms >= vn.maxDur * 1000) stopVideoNoteRecording();
+  }, 200);
+  videoNoteSyncUI();
+}
+function finishVideoNoteRecording(vn, mr) {
+  if (vn.timer) { clearInterval(vn.timer); vn.timer = null; }
+  if (vn.raf) { try { cancelAnimationFrame(vn.raf); } catch (e) { /* ignore */ } vn.raf = 0; }
+  try { if (vn.stream && vn.stream.getTracks) vn.stream.getTracks().forEach(t => { if (t.stop) t.stop(); }); } catch (e) { /* ignore */ }
+  try { if (vn.recStream && vn.recStream.getTracks) vn.recStream.getTracks().forEach(t => { if (t.stop) t.stop(); }); } catch (e) { /* ignore */ }
+  if (_vnote !== vn) return;
+  const blob = new Blob(vn.chunks, { type: (mr && mr.mimeType) || 'video/webm' });
+  vn.chunks = [];
+  if (!blob.size) { toast('Запись пустая — попробуйте ещё раз.'); vn.state = 'idle'; vn.stream = null; videoNoteSyncUI(); return; }
+  try { if (vn.blobUrl) URL.revokeObjectURL(vn.blobUrl); vn.blobUrl = URL.createObjectURL(blob); } catch (e) { vn.blobUrl = ''; }
+  vn.blob = blob; vn.mime = blob.type || 'video/webm';
+  vn.durSec = Math.max(1, Math.round((vn.dur || 0) / 1000));
+  const videoEl = document.getElementById('vnote-video');
+  if (videoEl && vn.blobUrl) { try { videoEl.srcObject = null; videoEl.src = vn.blobUrl; videoEl.muted = false; videoEl.controls = true; videoEl.style.filter = 'none'; } catch (e) { /* ignore */ } }
+  const maskEl = document.getElementById('vnote-mask'); if (maskEl) maskEl.textContent = '';
+  const fr = new FileReader();
+  fr.onload = function () { if (_vnote !== vn) return; vn.dataUrl = String(fr.result); vn.state = 'preview'; videoNoteSyncUI(); };
+  fr.onerror = function () { if (_vnote !== vn) return; toast('Не удалось подготовить видео.'); vn.state = 'preview'; videoNoteSyncUI(); };
+  fr.readAsDataURL(blob);
+}
+function pauseVideoNoteRecording() {
+  const vn = _vnote; if (!vn || !vn.recorder) return;
+  if (vn.state === 'recording') {
+    if (typeof vn.recorder.pause !== 'function') { toast('Пауза при записи не поддерживается этим браузером.'); return; }
+    vn.elapsedBefore += Date.now() - vn.startedAt;
+    try { vn.recorder.pause(); } catch (e) { /* ignore */ }
+    vn.state = 'paused';
+  } else if (vn.state === 'paused') {
+    try { vn.recorder.resume(); } catch (e) { /* ignore */ }
+    vn.startedAt = Date.now();
+    vn.state = 'recording';
+  }
+  videoNoteSyncUI();
+}
+function stopVideoNoteRecording() {
+  const vn = _vnote; if (!vn || (vn.state !== 'recording' && vn.state !== 'paused')) return;
+  if (vn.state === 'recording') vn.elapsedBefore += Date.now() - vn.startedAt;
+  vn.dur = vn.elapsedBefore;
+  vn.state = 'finishing';
+  try { if (vn.recorder && vn.recorder.state !== 'inactive') vn.recorder.stop(); } catch (e) { finishVideoNoteRecording(vn, vn.recorder || {}); }
+  videoNoteSyncUI();
+}
+async function toggleVnoteTorch() {
+  const vn = _vnote; if (!vn || !vn.stream) return;
+  const tracks = vn.stream.getVideoTracks ? vn.stream.getVideoTracks() : [];
+  const track = tracks[0]; if (!track) return;
+  let caps = {};
+  try { caps = track.getCapabilities ? track.getCapabilities() : {}; } catch (e) { /* ignore */ }
+  if (!caps || !caps.torch) { toast('Вспышка недоступна на этой камере или устройстве.'); return; }
+  try { await track.applyConstraints({ advanced: [{ torch: !vn.torch }] }); vn.torch = !vn.torch; videoNoteSyncUI(); }
+  catch (e) { toast('Не удалось переключить вспышку: ' + ((e && e.message) || e)); }
+}
+function retakeVideoNote() {
+  const tid = _vnote && _vnote.threadId || ui.param;
+  closeVideoNote();
+  if (!tid) return;
+  ui.modal = { type: 'video-note', threadId: tid };
+  const vn = { threadId: tid, state: 'starting', mask: 'none', filter: 'none', torch: false, facing: 'user', chunks: [], elapsedBefore: 0, startedAt: 0, dur: 0, durSec: 0, maxDur: 60, stream: null, recStream: null, recorder: null, timer: null, raf: 0, canvas: null, ctx: null, blobUrl: '', dataUrl: '', mime: '', blob: null };
+  _vnote = vn;
+  renderModal();
+  initVideoNoteCamera();
 }
 function syncStoryTimer() {
   clearStoryTimer();
@@ -418,13 +745,61 @@ const ACTIONS = {
     ui.attach = null;
     const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
   },
-  'msg-record'() {
-    if (_voiceRec) { stopVoiceRec(false); return; }
+  'msg-record'(el, e) {
+    if (e && e.detail > 0) return;
+    if (_voiceRec) { stopVoiceRec(false, true); return; }
     if (ui.voice) ui.voice = null;
-    startVoiceRec();
+    startVoiceRec({ locked: true });
   },
-  'msg-rec-stop'() { stopVoiceRec(false); },
+  'msg-rec-pause'() { toggleVoiceRecPause(); },
+  'msg-rec-stop'() { stopVoiceRec(false, true); },
   'msg-rec-cancel'() { stopVoiceRec(true); },
+  'voice-toggle'(el) { toggleVoicePlayback(el); },
+  'circle-toggle'(el) { circleVideoToggle(el); },
+  'open-video-note'() { openVideoNote(); },
+  'vnote-torch'() { return toggleVnoteTorch(); },
+  'vnote-start'() { startVideoNoteRecording(); },
+  'vnote-pause'() { pauseVideoNoteRecording(); },
+  'vnote-stop'() { stopVideoNoteRecording(); },
+  'vnote-retake'() { retakeVideoNote(); },
+  'vnote-mask'(el) {
+    if (!_vnote) return;
+    _vnote.mask = el.dataset.mask || 'none';
+    videoNoteSyncUI();
+  },
+  'vnote-filter'(el) {
+    if (!_vnote) return;
+    _vnote.filter = el.dataset.filter || 'none';
+    videoNoteSyncUI();
+  },
+  'vnote-send'() {
+    const vn = _vnote;
+    if (!vn || vn.state !== 'preview' || !vn.dataUrl) { toast('Запись ещё обрабатывается…'); return; }
+    const threadId = vn.threadId;
+    const payload = { data: vn.dataUrl, dur: vn.durSec || 1, mime: vn.mime || 'video/webm' };
+    closeVideoNote();
+    ui.modal = null; renderModal();
+    if (typeof sendVideoNote === 'function') sendVideoNote(threadId, payload);
+  },
+  'open-chat-theme'() {
+    if (ui.view !== 'messages' || !ui.param) return;
+    ui.modal = { type: 'chat-theme', threadId: ui.param };
+    renderModal();
+  },
+  'chat-wall-set'(el) {
+    const tid = (ui.modal && ui.modal.threadId) || ui.param; if (!tid) return;
+    const id = el.dataset.wall || 'default';
+    if (id === 'default') setChatWall(tid, null);
+    else if (!setChatWall(tid, { type: 'preset', value: id })) return;
+    ui.modal = null; renderModal(); render();
+    toast(id === 'default' ? 'Обои чата сброшены.' : 'Обои чата изменены.');
+  },
+  'chat-wall-clear'() {
+    const tid = (ui.modal && ui.modal.threadId) || ui.param; if (!tid) return;
+    setChatWall(tid, null);
+    ui.modal = null; renderModal(); render();
+    toast('Обои чата убраны.');
+  },
   'msg-drop-voice'() {
     ui.voice = null;
     const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
@@ -443,7 +818,7 @@ const ACTIONS = {
     const m = t.messages.find(x => x.id === el.dataset.id); if (!m) return;
     const sender = userById(m.from);
     const st = (typeof isNYSticker === 'function' && isNYSticker(m.text)) ? 'Новогодний стикер ' + m.text : '';
-    ui.replyTo = { threadId: t.id, id: m.id, name: sender.name, text: st || m.text || (m.image ? 'Фото' : (m.audio ? 'Голосовое сообщение' : 'Вложение')) };
+    ui.replyTo = { threadId: t.id, id: m.id, name: sender.name, text: st || (m.video ? 'Видеосообщение' : (m.audio ? 'Голосовое сообщение' : (m.image ? 'Фото' : (m.text || 'Вложение')))) };
     const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
     const mi = $('#msg-input'); if (mi) { try { mi.focus(); } catch (e) { /* ignore */ } }
   },
@@ -940,6 +1315,18 @@ async function handleImageFiles(kind, fileList) {
     const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML(); else render();
     return;
   }
+  if (kind === 'chatWall') {
+    const d = await compressImage(files[0], 1600, 0.75);
+    if (!d) { toast('Не удалось прочитать файл.'); return; }
+    const tid = (ui.modal && ui.modal.threadId) || ui.param; if (!tid) return;
+    let val = d;
+    try { if (Backend.mode === 'supabase') val = await uploadImage(d, 'walls'); }
+    catch (e2) { toast('Не удалось загрузить обои: ' + ((e2 && e2.message) || e2)); return; }
+    if (!setChatWall(tid, { type: 'image', value: val })) return;
+    ui.modal = null; renderModal(); render();
+    toast('Свои обои чата установлены.');
+    return;
+  }
   if (kind === 'work') {
     const d = await compressImage(files[0], 1280, 0.8);
     if (!d) { toast('Не удалось прочитать файл.'); return; }
@@ -1104,6 +1491,39 @@ document.addEventListener('input', function (e) {
   }
 });
 
+/* ---------- голосовое: удержание кнопки микрофона ---------- */
+document.addEventListener('pointerdown', function (e) {
+  const btn = e.target && e.target.closest ? e.target.closest('.mic-btn') : null;
+  if (!btn) return;
+  if (e.button != null && e.button !== 0) return;
+  if (_voiceRec) return;
+  try { e.preventDefault(); } catch (err) { /* ignore */ }
+  _voiceHold = { id: e.pointerId, startX: e.clientX, startTime: Date.now(), cancel: false };
+  startVoiceRec({ locked: false });
+});
+document.addEventListener('pointermove', function (e) {
+  if (!_voiceHold || e.pointerId !== _voiceHold.id) return;
+  const cancel = (e.clientX - _voiceHold.startX) < -70;
+  if (cancel !== _voiceHold.cancel) {
+    _voiceHold.cancel = cancel;
+    if (ui.rec) { ui.rec.cancelIntent = cancel; syncVoiceRecUI(); }
+  }
+});
+function finishVoiceHold(e, cancelled) {
+  if (!_voiceHold || e.pointerId !== _voiceHold.id) return;
+  const h = _voiceHold; _voiceHold = null;
+  if (cancelled || h.cancel) {
+    if (_voiceRec) stopVoiceRec(true); else _voicePendingHold = { cancel: true };
+    return;
+  }
+  if (!_voiceRec) { _voicePendingHold = { cancel: false }; return; }
+  const held = Date.now() - h.startTime;
+  if (held < 350) { _voiceRec.locked = true; if (ui.rec) ui.rec.locked = true; syncVoiceRecUI(); }
+  else stopVoiceRec(false, true);
+}
+document.addEventListener('pointerup', function (e) { finishVoiceHold(e, false); });
+document.addEventListener('pointercancel', function (e) { finishVoiceHold(e, true); });
+
 /* ---------- click & keys ---------- */
 document.addEventListener('click', function (e) {
   const actEl = e.target.closest('[data-action]');
@@ -1173,6 +1593,8 @@ document.addEventListener('touchend', function (e) {
 }, { passive: true });
 
 window.addEventListener('hashchange', function () {
+  if (typeof closeVideoNote === 'function') closeVideoNote();
+  if (typeof stopVoicePlayback === 'function') stopVoicePlayback();
   ui.modal = null; ui.reviewOrder = null; ui.ratingSel = 0; ui.typing = null; ui._lastFocus = null;
   applyRoute(); render({ top: true });
 });
