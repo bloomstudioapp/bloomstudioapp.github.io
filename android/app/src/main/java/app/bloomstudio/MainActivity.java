@@ -1,4 +1,4 @@
-﻿package app.bloomstudio;
+package app.bloomstudio;
 
 import android.Manifest;
 import android.app.Activity;
