@@ -3,7 +3,7 @@
 
 state = (Backend.mode === 'demo') ? loadState() : emptyState();
 
-const PROFILE_TABS = ['posts', 'portfolio', 'shop', 'reviews', 'saved', 'stats'];
+const PROFILE_TABS = ['posts', 'portfolio', 'shop', 'reviews', 'awards', 'saved', 'stats'];
 const EXPLORE_TABS = ['works', 'authors', 'shop'];
 const SHOP_TABS = ['products', 'services', 'orders'];
 const GUEST_VIEWS = ['home', 'explore', 'shop', 'profile', 'help'];
@@ -17,7 +17,7 @@ const ui = {
   createTab: 'post', pending: [],
   profileFor: null, profileTab: null,
   reviewOrder: null, ratingSel: 0,
-  attach: null, msgRef: null, replyTo: null, focusMsg: false,
+  attach: null, voice: null, rec: null, msgRef: null, replyTo: null, focusMsg: false,
   msgQuery: '', typing: null, jumpMsg: null, _lastFocus: null,
   feedLimit: 6, onboardPending: false, focusExploreSearch: false,
   storyIdx: 0, modal: null,
@@ -101,6 +101,7 @@ function applyRoute() {
   ui.view = view; ui.param = param;
   if (view !== 'messages') ui.msgQuery = '';
   if (ui.typing && (view !== 'messages' || ui.typing.threadId !== param)) ui.typing = null;
+  if (view !== 'messages') { ui.voice = null; if (ui.rec && typeof stopVoiceRec === 'function') stopVoiceRec(true); }
 }
 
 function go(path) {
@@ -119,7 +120,8 @@ function handleNav(path) {
     go('auth');
     return;
   }
-  ui.modal = null; ui.pending = []; ui.attach = null; ui.msgRef = null; ui.replyTo = null; ui.reviewOrder = null; ui.ratingSel = 0;
+  ui.modal = null; ui.pending = []; ui.attach = null; ui.voice = null; ui.msgRef = null; ui.replyTo = null; ui.reviewOrder = null; ui.ratingSel = 0;
+  if (ui.rec && typeof stopVoiceRec === 'function') stopVoiceRec(true);
   ui.typing = null; ui.jumpMsg = null; ui._lastFocus = null;
   if (path === 'messages') ui.msgQuery = '';
   renderModal();
@@ -243,7 +245,8 @@ function restoreFocus() {
 
 function closeModal() {
   const wasOnboarding = !!(ui.modal && ui.modal.type === 'onboarding');
-  ui.modal = null; ui.pending = []; ui.attach = null; ui.msgRef = null;
+  ui.modal = null; ui.pending = []; ui.attach = null; ui.voice = null; ui.msgRef = null;
+  if (ui.rec && typeof stopVoiceRec === 'function') stopVoiceRec(true);
   if (typeof clearStoryTimer === 'function') clearStoryTimer();
   if (wasOnboarding) { state.settings.onboarded = true; save(); }
   renderModal();
@@ -268,17 +271,20 @@ async function sendMessage(threadId, form) {
   if (!me || !t) return;
   const ta = form ? form.querySelector('#msg-input') : null;
   const text = ta ? ta.value.trim() : '';
-  if (!text && !ui.attach) { toast('Напишите сообщение или прикрепите фото.'); if (ta) ta.focus(); return; }
+  if (ui.rec && typeof stopVoiceRec === 'function') stopVoiceRec(true);
+  const voice = ui.voice ? { data: ui.voice.data, dur: ui.voice.dur || 0 } : null;
+  if (!text && !ui.attach && !voice) { toast('Напишите сообщение, прикрепите фото или запишите голосовое.'); if (ta) ta.focus(); return; }
   const offline = !!state.settings.offline;
   const reply = ui.replyTo ? { id: ui.replyTo.id, name: ui.replyTo.name, text: ui.replyTo.text } : null;
-  const payload = { text: text, image: ui.attach || null, ref: ui.msgRef || null, reply: reply };
+  const payload = { text: text, image: ui.attach || null, voice: voice, ref: ui.msgRef || null, reply: reply };
   delete state.drafts[t.id];
-  ui.attach = null; ui.msgRef = null; ui.replyTo = null; ui.focusMsg = true;
+  ui.attach = null; ui.voice = null; ui.msgRef = null; ui.replyTo = null; ui.focusMsg = true;
 
   if (offline) {
     /* нет сети: сообщение остаётся на устройстве до восстановления соединения */
     const m = { id: uid('m'), from: me.id, text: payload.text, at: Date.now(), status: 'queue' };
     if (payload.image) m.image = payload.image;
+    if (payload.voice) { m.audio = payload.voice.data; m.audioDur = payload.voice.dur; }
     if (payload.ref) m.ref = payload.ref;
     if (payload.reply) m.reply = payload.reply;
     t.messages.push(m);
