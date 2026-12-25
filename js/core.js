@@ -245,7 +245,7 @@ function seedState() {
 }
 
 function emptyState() {
-  const s = { theme: 'light', eco: true, offline: false, onboarded: false, notif: { follows: true, likes: true, comments: true, messages: true, orders: true, reviews: true } };
+  const s = { theme: 'light', eco: true, offline: false, onboarded: false, newyear: true, browserNotif: true, notif: { follows: true, likes: true, comments: true, messages: true, orders: true, reviews: true } };
   try {
     const raw = localStorage.getItem('bloom-settings');
     if (raw) {
@@ -254,6 +254,8 @@ function emptyState() {
       if (p && p.notif) Object.assign(s.notif, p.notif);
       if (p && typeof p.eco === 'boolean') s.eco = p.eco;
       if (p && typeof p.onboarded === 'boolean') s.onboarded = p.onboarded;
+      if (p && typeof p.newyear === 'boolean') s.newyear = p.newyear;
+      if (p && typeof p.browserNotif === 'boolean') s.browserNotif = p.browserNotif;
     }
   } catch (e) { /* storage unavailable */ }
   return {
@@ -281,7 +283,7 @@ function loadState() {
 }
 function save() {
   try {
-    localStorage.setItem('bloom-settings', JSON.stringify({ theme: state.settings.theme, eco: state.settings.eco, offline: false, onboarded: !!state.settings.onboarded, notif: state.settings.notif }));
+    localStorage.setItem('bloom-settings', JSON.stringify({ theme: state.settings.theme, eco: state.settings.eco, offline: false, onboarded: !!state.settings.onboarded, notif: state.settings.notif, newyear: state.settings.newyear !== false, browserNotif: state.settings.browserNotif !== false }));
   } catch (e) { /* storage unavailable */ }
   if (typeof Backend !== 'undefined' && Backend.mode !== 'demo') return;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* quota / sandbox: keep in memory */ }
