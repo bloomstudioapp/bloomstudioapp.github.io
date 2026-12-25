@@ -1,6 +1,6 @@
 ﻿/* Bloom Studio РІР‚вЂќ service worker: Р С•РЎвЂћР В»Р В°Р в„–Р Р…-Р С•Р В±Р С•Р В»Р С•РЎвЂЎР С”Р В° РЎРѓР В°Р в„–РЎвЂљР В°.
    Р С™РЎРЊРЎв‚¬Р С‘РЎР‚РЎС“Р ВµРЎвЂљ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎвЂћР В°Р в„–Р В»РЎвЂ№ РЎРѓР Р†Р С•Р ВµР С–Р С• origin; Р В·Р В°Р С—РЎР‚Р С•РЎРѓРЎвЂ№ Р С” Supabase Р С‘Р Т‘РЎС“РЎвЂљ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎвЂЎР ВµРЎР‚Р ВµР В· РЎРѓР ВµРЎвЂљРЎРЉ. */
-const CACHE = 'bloom-studio-shell-v194';
+const CACHE = 'bloom-studio-shell-v195';
 const SHELL = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const SHELL = [
   './js/actions.js',
   './js/handlers.js',
   './js/extras.js',
+  './js/calls.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -29,8 +30,14 @@ self.addEventListener('install', function (event) {
       return Promise.all(SHELL.map(function (u) {
         return fetch(new Request(u, { cache: 'no-cache' })).then(function (res) { if (res && res.ok) return cache.put(u, res); }).catch(function () { /* ignore */ });
       }));
-    }).then(function () { return self.skipWaiting(); })
+    })
   );
+});
+
+// Обновление применяется только после подтверждения в приложении (баннер «Обновить»).
+self.addEventListener('message', function (event) {
+  const data = event.data || {};
+  if (data.type === 'SKIP_WAITING') { try { self.skipWaiting(); } catch (e) { /* ignore */ } }
 });
 
 self.addEventListener('activate', function (event) {
