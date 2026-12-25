@@ -1302,3 +1302,55 @@ body.chat-fullscreen{overflow:hidden}
 .cover .cover-btn:hover{background:rgba(20,20,24,.72)}
 .cover .cover-btn .ic{width:15px;height:15px}
 @media (max-width:720px){.cover .cover-btn{padding:5px 8px;font-size:11.5px}}
+
+/* v19: smooth motion, TG circle zoom, live covers/walls, photo stickers, statuses */
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes cardIn{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes popIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes floatSoft{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.view{animation:viewIn .26s cubic-bezier(.22,.8,.3,1) both}
+.card,.work-card,.post-card,.idea-card,.product-card{transition:transform .22s cubic-bezier(.22,.8,.3,1),box-shadow .22s ease,border-color .2s ease}
+.card:hover,.work-card:hover,.post-card:hover,.product-card:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(20,30,70,.12)}
+.btn,.icon-btn,.chip,.etab,.seg-btn,.tab-btn,.stat-link,.rec,.follow-row,.thread{transition:transform .18s ease,background .2s ease,color .2s ease,border-color .2s ease,box-shadow .2s ease,opacity .2s ease}
+.btn:active,.icon-btn:active,.chip:active,.prod-img:active{transform:scale(.96)}
+.msg{animation:msgIn .24s cubic-bezier(.22,.8,.3,1) both}
+.modal-backdrop{animation:fadeIn .2s ease both}
+.modal{animation:popIn .26s cubic-bezier(.22,.8,.3,1) both}
+.badge{animation:popIn .25s ease both}
+.avatar{transition:transform .22s cubic-bezier(.22,.8,.3,1)}
+a:hover .avatar,.follow-who:hover .avatar{transform:scale(1.05)}
+.chat-backdrop{}
+.circle-backdrop{background:rgba(10,12,22,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:background .25s ease,backdrop-filter .25s ease}
+.circle-backdrop.zoom-in{background:rgba(10,12,22,0);backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0)}
+.circle-viewer-stage{transition:transform .3s cubic-bezier(.22,.9,.28,1),opacity .26s ease;will-change:transform}
+.circle-viewer-stage.from-origin{transform:translate(var(--cv-dx,0),var(--cv-dy,0)) scale(var(--cv-sc,.25));opacity:.7;transition:none}
+.circle-viewer-controls,.cv-close{animation:fadeIn .24s ease both}
+.circle-backdrop.zoom-in .circle-viewer-controls,.circle-backdrop.zoom-in .cv-close{opacity:0;transition:opacity .12s ease}
+.cover{overflow:hidden;position:relative}
+.cover img,.cover-video{transition:transform .5s cubic-bezier(.22,.8,.3,1)}
+.card:hover .cover img,.profile-head:hover .cover-video{transform:scale(1.025)}
+.cover-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.chat{position:relative;overflow:hidden}
+.chat-wall-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;opacity:.92}
+.chat.has-wall .chat-scroll,.chat.has-wall .chat-head,.chat.has-wall #chat-attach,.chat.has-wall #chat-emoji-slot,.chat.has-wall .composer-bar{position:relative;z-index:1}
+.chat.has-wall .chat-scroll{background:linear-gradient(rgba(10,14,28,.22),rgba(10,14,28,.28))}
+.photo-sticker{background:transparent!important;border:none!important;padding:0!important;box-shadow:none!important;display:inline-flex;align-items:center;justify-content:center;max-width:190px}
+.photo-sticker img{max-width:180px;max-height:180px;width:auto;height:auto;display:block;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.18));transition:transform .2s ease}
+.photo-sticker img:hover{transform:scale(1.06) rotate(-2deg)}
+.my-stk{display:flex;align-items:center;justify-content:center;background:transparent;border:none;padding:2px;cursor:pointer}
+.my-stk img{width:54px;height:54px;object-fit:contain;display:block;transition:transform .18s cubic-bezier(.22,.8,.3,1)}
+.my-stk:hover img{transform:scale(1.14) rotate(-3deg)}
+.stk-upload{grid-column:1/-1;justify-content:center;margin-top:4px}
+.profile-status{display:inline-flex;align-items:center;gap:8px;margin-top:8px;padding:6px 12px;border-radius:999px;color:#fff;font-size:13px;font-weight:600;line-height:1.25;max-width:100%;box-shadow:0 4px 14px rgba(40,50,120,.18);border:none;cursor:default}
+.profile-status span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
+.profile-status button{background:rgba(255,255,255,.2);border:none;color:#fff;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.profile-status.add{background:transparent;color:var(--text-2,#64708a);border:1px dashed currentColor;box-shadow:none;cursor:pointer;font-weight:500}
+.profile-status.add:hover{border-color:var(--accent,#5b7cfa);color:var(--accent,#5b7cfa)}
+.status-bg-grid{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.status-bg-item{width:40px;height:40px;border-radius:12px;border:2px solid transparent;cursor:pointer;transition:transform .18s ease,border-color .18s ease}
+.status-bg-item:hover{transform:translateY(-2px) scale(1.06)}
+.status-bg-item.active{border-color:#fff;box-shadow:0 0 0 2px var(--accent,#5b7cfa)}
+.status-preview{margin:6px 0 14px;padding:16px;border-radius:16px;color:#fff;font-weight:700;text-align:center;min-height:54px;display:flex;align-items:center;justify-content:center;transition:background .25s ease}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.circle-viewer-stage.from-origin{transform:none!important;opacity:1!important}}
