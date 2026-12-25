@@ -645,15 +645,38 @@ function switchVnoteCamera() {
   initVideoNoteCamera();
   toast(nextFacing === 'environment' ? 'Включена задняя камера.' : 'Включена фронтальная камера.');
 }
-function openCircleViewer(threadId, msgId) {
+function openCircleViewer(threadId, msgId, originEl) {
   const t = state.threads.find(x => x.id === threadId);
   const m = t && t.messages.find(x => x.id === msgId);
   if (!m || !m.video) return;
   stopVoicePlayback();
   closeVideoNote();
+  let from = null;
+  try {
+    const src = originEl || document.querySelector('.circle-msg[data-thread="' + threadId + '"][data-id="' + msgId + '"]');
+    if (src) { const r = src.getBoundingClientRect(); if (r.width && r.height) from = { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; }
+  } catch (e) { from = null; }
   ui.modal = { type: 'circle-view', threadId: threadId, msgId: msgId };
   renderModal();
   bindCircleViewer();
+  if (from) {
+    const stage = document.querySelector('.circle-viewer-stage');
+    const bd = document.querySelector('.circle-backdrop');
+    if (stage) {
+      const tr = stage.getBoundingClientRect();
+      const dx = from.x - (tr.left + tr.width / 2), dy = from.y - (tr.top + tr.height / 2);
+      const sc = from.w / Math.max(1, tr.width);
+      stage.style.setProperty('--cv-dx', dx.toFixed(1) + 'px');
+      stage.style.setProperty('--cv-dy', dy.toFixed(1) + 'px');
+      stage.style.setProperty('--cv-sc', sc.toFixed(3));
+      stage.classList.add('from-origin');
+      if (bd) bd.classList.add('zoom-in');
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        stage.classList.remove('from-origin');
+        if (bd) bd.classList.remove('zoom-in');
+      }); });
+    }
+  }
 }
 function closeCircleViewer() {
   const v = document.getElementById('circle-view-video');
@@ -1037,7 +1060,7 @@ const ACTIONS = {
     const mi = $('#msg-input'); if (mi) { try { mi.focus(); } catch (e) { /* ignore */ } }
   },
   'emoji-tab'(el) {
-    ui.emojiTab = el.dataset.tab === 'ny' ? 'ny' : 'smile';
+    ui.emojiTab = el.dataset.tab === 'ny' ? 'ny' : (el.dataset.tab === 'photo' ? 'photo' : 'smile');
     ui.emojiOpen = true;
     const slot = $('#chat-emoji-slot');
     if (slot) slot.innerHTML = emojiPanelHTML(); else render();
@@ -1092,7 +1115,7 @@ const ACTIONS = {
     const cs = document.getElementById('circle-view-speed'); if (cs) cs.textContent = fmtSpeed(sp);
     toast('Скорость кружков: ' + fmtSpeed(sp));
   },
-  'circle-toggle'(el) { openCircleViewer(el.dataset.thread, el.dataset.id); },
+  'circle-toggle'(el) { openCircleViewer(el.dataset.thread, el.dataset.id, el); },
   'circle-view-play'() {
     const v = document.getElementById('circle-view-video'); if (!v) return;
     if (v.paused) v.play().catch(function () { /* ignore */ }); else v.pause();
@@ -1266,6 +1289,27 @@ const ACTIONS = {
   async 'remove-cover'() {
     try { await dbRemoveCover(); toast('Обложка сброшена.'); render(); }
     catch (e) { toast('Не удалось сбросить обложку: ' + ((e && e.message) || e)); }
+  },
+  'open-status'() { ui.modal = { type: 'status', label: 'Статус профиля' }; ui.statusBg = null; renderModal(); },
+  'status-bg'(el) {
+    const bg = el.dataset.bg || '';
+    if (!bg) return;
+    ui.statusBg = bg;
+    document.querySelectorAll('.status-bg-item').forEach(function (b) { b.classList.toggle('active', b.dataset.bg === bg); });
+    const pv = document.getElementById('status-preview'); if (pv) pv.style.background = bg;
+  },
+  'status-save'() {
+    const me = meUser(), inp = document.getElementById('st-text'), err = document.getElementById('st-error');
+    const text = ((inp && inp.value) || '').trim().slice(0, 80);
+    if (!text) { if (err) err.textContent = 'Напишите текст статуса.'; return; }
+    const cur = getProfileStatus(me.id) || { bg: 'linear-gradient(135deg,#5b7cfa,#a35bfa)' };
+    setProfileStatus(me.id, { text: text, bg: ui.statusBg || cur.bg });
+    ui.modal = null; ui.statusBg = null; renderModal(); render(); toast('Статус сохранён.');
+  },
+  'status-clear'() {
+    const me = meUser();
+    setProfileStatus(me.id, null);
+    ui.modal = null; ui.statusBg = null; renderModal(); render(); toast('Статус убран.');
   },
   'open-follows'(el) {
     ui.modal = { type: 'follows', kind: el.dataset.kind === 'following' ? 'following' : 'followers', id: el.dataset.id || state.currentUserId };
@@ -1638,8 +1682,45 @@ function markDraftSavedUI() {
 }
 
 async function handleImageFiles(kind, fileList) {
-  const files = Array.from(fileList || []).filter(f => f.type.indexOf('image/') === 0);
-  if (!files.length) { toast('Выберите изображение: JPG, PNG или WebP.'); return; }
+  const allowVideo = (kind === 'cover' || kind === 'chatWall');
+  const files = Array.from(fileList || []).filter(f => f.type.indexOf('image/') === 0 || (allowVideo && f.type.indexOf('video/') === 0));
+  if (!files.length) { toast(allowVideo ? 'Выберите изображение или видео.' : 'Выберите изображение: JPG, PNG или WebP.'); return; }
+  const readAsDataUrl = function (f) { return new Promise(function (res, rej) { const r = new FileReader(); r.onload = function () { res(String(r.result || '')); }; r.onerror = function () { rej(new Error('Не удалось прочитать файл.')); }; r.readAsDataURL(f); }); };
+
+  if (kind === 'stickerCreate') {
+    try {
+      const dataUrl = await compressImage(files[0], 512, 0.9);
+      if (!dataUrl) { toast('Не удалось подготовить стикер.'); return; }
+      const img = await new Promise(function (res, rej) { const im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej(new Error('bad image')); }; im.src = dataUrl; });
+      const size = Math.min(img.width, img.height, 320);
+      const cv = document.createElement('canvas'); cv.width = size; cv.height = size;
+      const ctx = cv.getContext('2d');
+      const sx = (img.width - size) / 2, sy = (img.height - size) / 2;
+      ctx.drawImage(img, sx, sy, size, size, 0, 0, size, size);
+      try {
+        const idata = ctx.getImageData(0, 0, size, size), d = idata.data;
+        const r0 = d[0], g0 = d[1], b0 = d[2], tol = 42;
+        for (let i = 0; i < d.length; i += 4) {
+          if (Math.abs(d[i] - r0) < tol && Math.abs(d[i + 1] - g0) < tol && Math.abs(d[i + 2] - b0) < tol) d[i + 3] = 0;
+        }
+        const edge = (x, y) => x < 0 || y < 0 || x >= size || y >= size;
+        for (let y = 1; y < size - 1; y++) for (let x = 1; x < size - 1; x++) {
+          const i = (y * size + x) * 4;
+          if (d[i + 3] > 0) continue;
+          if (d[i - 4 + 3] > 0 || d[i + 4 + 3] > 0 || d[i - size * 4 + 3] > 0 || d[i + size * 4 + 3] > 0) { d[i + 3] = 1; }
+        }
+        ctx.putImageData(idata, 0, 0);
+      } catch (e) { /* фон не убран — оставляем фото как есть */ }
+      const out = cv.toDataURL('image/png');
+      let url = out;
+      if (Backend.mode === 'supabase' && state.currentUserId) { try { url = await uploadImage(out, 'stickers'); } catch (e) { /* локальный стикер */ } }
+      const list = getMyStickers(); list.unshift(url); saveMyStickers(list);
+      ui.emojiTab = 'photo'; ui.emojiOpen = true;
+      const slot = $('#chat-emoji-slot'); if (slot) slot.innerHTML = emojiPanelHTML(); else render();
+      toast('Стикер создан — он в панели «Из фото».');
+    } catch (e) { toast('Не удалось сделать стикер: ' + ((e && e.message) || e)); }
+    return;
+  }
 
   if (kind === 'avatar') {
     const d = await compressImage(files[0], 512, 0.85);
@@ -1652,11 +1733,18 @@ async function handleImageFiles(kind, fileList) {
     return;
   }
   if (kind === 'cover') {
-    const d = await compressImage(files[0], 1600, 0.82);
-    if (!d) { toast('Не удалось прочитать файл.'); return; }
+    const isVid = files[0].type.indexOf('video/') === 0;
+    let d;
+    if (isVid) {
+      if (files[0].size > 20 * 1024 * 1024) { toast('Видео для обложки — не больше 20 МБ. Выберите файл короче.'); return; }
+      try { d = await readAsDataUrl(files[0]); } catch (e3) { toast('Не удалось прочитать видео.'); return; }
+    } else {
+      d = await compressImage(files[0], 1600, 0.82);
+      if (!d) { toast('Не удалось прочитать файл.'); return; }
+    }
     try {
       await dbUploadCover(d);
-      toast('Обложка профиля обновлена.');
+      toast(isVid ? 'Живая видеообложка установлена.' : 'Обложка профиля обновлена.');
       render();
     } catch (e2) { toast('Не удалось загрузить обложку: ' + ((e2 && e2.message) || e2)); }
     return;
@@ -1669,15 +1757,22 @@ async function handleImageFiles(kind, fileList) {
     return;
   }
   if (kind === 'chatWall') {
-    const d = await compressImage(files[0], 1600, 0.75);
-    if (!d) { toast('Не удалось прочитать файл.'); return; }
+    const isVid = files[0].type.indexOf('video/') === 0;
+    let d;
+    if (isVid) {
+      if (files[0].size > 20 * 1024 * 1024) { toast('Видео для обоев — не больше 20 МБ.'); return; }
+      try { d = await readAsDataUrl(files[0]); } catch (e3) { toast('Не удалось прочитать видео.'); return; }
+    } else {
+      d = await compressImage(files[0], 1600, 0.75);
+      if (!d) { toast('Не удалось прочитать файл.'); return; }
+    }
     const tid = (ui.modal && ui.modal.threadId) || ui.param; if (!tid) return;
     let val = d;
-    try { if (Backend.mode === 'supabase') val = await uploadImage(d, 'walls'); }
+    try { if (Backend.mode === 'supabase') val = isVid ? await uploadVideo(d, 'walls') : await uploadImage(d, 'walls'); }
     catch (e2) { toast('Не удалось загрузить обои: ' + ((e2 && e2.message) || e2)); return; }
-    if (!setChatWall(tid, { type: 'image', value: val })) return;
+    if (!setChatWall(tid, { type: isVid ? 'video' : 'image', value: val })) return;
     ui.modal = null; renderModal(); render();
-    toast('Свои обои чата установлены.');
+    toast(isVid ? 'Живые видеообои установлены.' : 'Свои обои чата установлены.');
     return;
   }
   if (kind === 'work') {
