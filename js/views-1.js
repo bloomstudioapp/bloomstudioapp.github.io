@@ -25,7 +25,7 @@ function shellView() {
 
   const bottomItems = guest
     ? [['home', 'Главная', 'home', 0], ['explore', 'Обзор', 'compass', 0], ['shop', 'Магазин', 'bag', activeOrders], ['auth', 'Войти', 'user', 0]]
-    : [['home', 'Главная', 'home', 0], ['explore', 'Обзор', 'compass', 0], ['create', 'Создать', 'plus', 0], ['shop', 'Магазин', 'bag', activeOrders], ['profile', 'Профиль', 'user', 0]];
+    : [['home', 'Главная', 'home', 0], ['explore', 'Обзор', 'compass', 0], ['create', 'Создать', 'plus', 0], ['shop', 'Магазин', 'bag', activeOrders], ['messages', 'Чаты', 'chat', um]];
   const bottomNav = bottomItems.map(([v, label, ic, badge]) => {
     const cls = 'bottom-nav-item' + (v === 'create' ? ' create-nav' : '') + (active === v ? ' active' : '');
     const inner = (v === 'create' ? '<span class="plus-wrap">' + icon(ic) + '</span>' : icon(ic)) + '<span>' + label + '</span>' + (badge ? '<span class="badge">' + badge + '</span>' : '');
@@ -50,8 +50,8 @@ function shellView() {
   const topActions = guest
     ? '<button class="btn primary sm" type="button" data-nav="auth">Войти</button>' +
       '<button class="icon-btn plain" type="button" data-action="toggle-theme" aria-label="' + tLabel + '" aria-pressed="' + (theme === 'dark') + '">' + icon(theme === 'dark' ? 'sun' : 'moon') + '</button>'
-    : '<button class="icon-btn plain" type="button" data-nav="messages" aria-label="Сообщения' + (um ? ', непрочитанных: ' + um : '') + '">' + icon('chat') + (um ? '<span class="badge">' + um + '</span>' : '') + '</button>' +
-      '<button class="icon-btn plain" type="button" data-nav="notifications" aria-label="Уведомления' + (un ? ', новых: ' + un : '') + '">' + icon('bell') + (un ? '<span class="badge">' + un + '</span>' : '') + '</button>' +
+    : '<button class="icon-btn plain" type="button" data-nav="profile" aria-label="Профиль" title="Профиль">' + icon('user') + '</button>' +
+      '<button class="icon-btn plain" type="button" data-nav="notifications" aria-label="Уведомления' + (un ? ', новых: ' + un : '') + '" title="Уведомления">' + icon('bell') + (un ? '<span class="badge">' + un + '</span>' : '') + '</button>' +
       '<button class="icon-btn plain" type="button" data-action="toggle-theme" aria-label="' + tLabel + '" aria-pressed="' + (theme === 'dark') + '">' + icon(theme === 'dark' ? 'sun' : 'moon') + '</button>';
 
   return '' +
@@ -300,6 +300,7 @@ function authorCardHTML(u) {
 function exploreResults() {
   const me = meUser();
   if (ui.exploreTab === 'themes' && typeof exploreThemesHTML === 'function') return exploreThemesHTML();
+  if (ui.exploreTab === 'ideas' && typeof ideasViewHTML === 'function') return ideasViewHTML();
   const q = (ui.exploreQuery || '').trim().toLowerCase();
   const match = (parts) => !q || parts.join(' ').toLowerCase().includes(q);
   if (ui.exploreTab === 'authors') {
@@ -327,17 +328,67 @@ function emptyBlock(title, text) {
 }
 
 function exploreView() {
-  const tabs = [['works', 'Работы'], ['authors', 'Авторы'], ['shop', 'Товары и услуги'], ['themes', 'Тема недели']];
+  const tabs = [['works', 'Работы'], ['authors', 'Авторы'], ['shop', 'Товары и услуги'], ['themes', 'Тема недели'], ['ideas', 'Идеи ИИ']];
   const cats = ui.exploreTab === 'shop' ? SHOP_CATS : CATS;
-  const showChips = ui.exploreTab !== 'authors' && ui.exploreTab !== 'themes';
+  const showChips = ui.exploreTab !== 'authors' && ui.exploreTab !== 'themes' && ui.exploreTab !== 'ideas';
   return '' +
     '<div class="container">' +
       '<div class="page-head"><div><h1>Обзор</h1><p class="sub">Найдите авторов, работы и вещи, которые хочется сохранить.</p></div></div>' +
-      '<div class="search-box">' + icon('search') + '<input id="explore-search" type="search" placeholder="Имя автора, работа, тег или товар" aria-label="Поиск по Bloom Studio" value="' + esc(ui.exploreQuery || '') + '" autocomplete="off"></div>' +
+      (ui.exploreTab !== 'ideas' ? '<div class="search-box">' + icon('search') + '<input id="explore-search" type="search" placeholder="Имя автора, работа, тег или товар" aria-label="Поиск по Bloom Studio" value="' + esc(ui.exploreQuery || '') + '" autocomplete="off"></div>' : '') +
       '<div class="explore-bar"><div class="seg" role="tablist" aria-label="Разделы обзора">' + tabs.map(([v, l]) => '<button class="seg-btn' + (ui.exploreTab === v ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (ui.exploreTab === v) + '" data-action="explore-tab" data-tab="' + v + '">' + l + '</button>').join('') + '</div></div>' +
       (showChips ? '<div class="chips" id="explore-chips" style="margin-bottom:18px">' + cats.map(c => '<button class="chip' + (ui.exploreCat === c ? ' active' : '') + '" type="button" data-action="explore-cat" data-cat="' + esc(c) + '" aria-pressed="' + (ui.exploreCat === c) + '">' + esc(c) + '</button>').join('') + '</div>' : '') +
       '<div id="explore-results">' + exploreResults() + '</div>' +
     '</div>';
+}
+
+/* ---------- Идеи для творчества (ИИ-генератор) ---------- */
+const IDEA_CATS = ['Живопись', 'Графика', 'Иллюстрация', 'Фотография', 'Дизайн', 'Украшения', 'Керамика', 'Handmade', 'Одежда'];
+const IDEA_SUBJECTS = ['старый балкон после дождя', 'чайная чашка с трещиной', 'тени фонарей на снегу', 'письмо, которое не отправили', 'рынок ранним утром', 'кот, спящий на чертежах', 'заброшенная оранжерея', 'последний трамвай', 'сушёные цветы в книге', 'лужа с отражением неба', 'старая виниловая пластинка', 'зимний лес на рассвете', 'руки в глине', 'окно с морозным узором', 'мост в тумане', 'велосипед у стены', 'пляж зимой', 'шумный двор из окна', 'гербарий с записями', 'свет из окна на полу'];
+const IDEA_METHODS = ['акварелью по мокрой бумаге', 'одной непрерывной линией', 'всего в пяти цветах', 'коллажем из обрывков', 'на тонированной бумаге', 'с жёстким контровым светом', 'крупным планом без лица', 'с эффектом старой плёнки', 'минималистичным силуэтом', 'текстурой отпечатка листа', 'аппликацией из ткани', 'глиной с отпечатком пальцев', 'серебряной нитью', 'мозаикой из кусочков', 'неоновым контуром', 'пастелью на наждачке'];
+const IDEA_TWISTS = ['добавь один яркий акцент', 'спрячь в работе маленькое послание', 'сделай серию из трёх кадров', 'используй только найденные материалы', 'переверни композицию вверх ногами', 'включи в работу надпись от руки', 'покажи процесс, а не результат', 'добавь контраст фактур', 'ограничь себя одним источником света', 'сделай работу по мотивам детского рисунка'];
+function ideaPick(arr, rnd) { return arr[Math.floor(rnd * arr.length) % arr.length]; }
+function generateIdeaSet(n) {
+  const out = [], seen = {};
+  let guard = 0;
+  while (out.length < (n || 6) && guard++ < 200) {
+    const rnd = Math.random();
+    const cat = ideaPick(IDEA_CATS, rnd);
+    const subject = ideaPick(IDEA_SUBJECTS, Math.random());
+    const method = ideaPick(IDEA_METHODS, Math.random());
+    const twist = ideaPick(IDEA_TWISTS, Math.random());
+    if (seen[subject + method]) continue;
+    seen[subject + method] = 1;
+    out.push({
+      id: uid('idea'),
+      cat: cat,
+      title: subject.charAt(0).toUpperCase() + subject.slice(1),
+      text: 'Тема: ' + subject + '. Техника: ' + method + '. Вызов: ' + twist + '.',
+      tags: [cat, 'челлендж', 'идея']
+    });
+  }
+  return out;
+}
+function ideasViewHTML() {
+  if (!ui.ideas || !ui.ideas.length) ui.ideas = generateIdeaSet(6);
+  const cats = ['Все'].concat(IDEA_CATS);
+  const curCat = ui.ideasCat || 'Все';
+  const list = curCat === 'Все' ? ui.ideas : ui.ideas.filter(x => x.cat === curCat);
+  return '<div class="card ideas-hero">' +
+      '<div class="ideas-hero-icon">' + icon('sparkle') + '</div>' +
+      '<div class="ideas-hero-text"><strong>Идеи для творчества от ИИ</strong><span>Не знаете, с чего начать? Сгенерируйте свежие темы, техники и маленькие творческие вызовы.</span></div>' +
+      '<button class="btn primary" type="button" data-action="ideas-generate">' + icon('sparkle') + 'Сгенерировать ещё</button>' +
+    '</div>' +
+    '<div class="chips ideas-chips">' + cats.map(c => '<button class="chip' + (curCat === c ? ' active' : '') + '" type="button" data-action="ideas-cat" data-cat="' + esc(c) + '" aria-pressed="' + (curCat === c) + '">' + esc(c) + '</button>').join('') + '</div>' +
+    (list.length ? '<div class="ideas-grid">' + list.map((idea, i) => '<article class="card idea-card">' +
+      '<div class="idea-top"><span class="chip accent">' + esc(idea.cat) + '</span><span class="idea-num">#' + String(i + 1).padStart(2, '0') + '</span></div>' +
+      '<h3>' + esc(idea.title) + '</h3>' +
+      '<p>' + esc(idea.text) + '</p>' +
+      '<div class="idea-tags">' + (idea.tags || []).map(t => '<span>#' + esc(t) + '</span>').join('') + '</div>' +
+      '<div class="idea-actions">' +
+        '<button class="btn ghost sm" type="button" data-action="idea-copy" data-id="' + idea.id + '">' + icon('copy') + 'Скопировать</button>' +
+        '<button class="btn ghost sm" type="button" data-action="idea-to-create" data-id="' + idea.id + '">' + icon('plus') + 'Взять в работу</button>' +
+      '</div>' +
+    '</article>').join('') + '</div>' : emptyBlock('Нет идей в этой категории', 'Выберите другую категорию или сгенерируйте новые идеи.'));
 }
 
 /* ---------- create ---------- */
