@@ -572,6 +572,12 @@ function extraModalHTML(m) {
       '<p class="form-error" id="pl-error" role="alert"></p>' +
       '<div class="form-actions"><button class="btn primary" type="submit">Подтвердить вклад</button><button class="btn ghost" type="button" data-action="close-modal">Отмена</button></div></form></div>';
   }
+  if (m.type === 'photo') {
+    return modalHead('Фото') + '<div class="modal-body"><div class="photo-view"><img src="' + esc(m.src) + '" alt="Фото из переписки"></div>' +
+      '<div class="form-actions"><button class="btn primary" type="button" data-action="save-photo">' + icon('bookmark') + 'Сохранить себе</button>' +
+      '<button class="btn ghost" type="button" data-action="open-photo-tab">Открыть в новой вкладке</button>' +
+      '<button class="btn ghost" type="button" data-action="close-modal">Закрыть</button></div></div>';
+  }
   return '';
 }
 /* ================= операции с данными (демо и Supabase) ================= */
@@ -964,7 +970,34 @@ Object.assign(ACTIONS, {
   'wish-gift'(el) { return dbGiftWishToggle(el.dataset.id); },
   'wish-gift-remove'(el) { return dbGiftWishRemove(el.dataset.id); },
   'open-pledge'(el) { if (!needAuth('Войдите, чтобы скинуться.')) return; openModal({ type: 'pledge', id: el.dataset.id, label: 'Подарок' }); },
-  'x-drop-img'(el) { if (ui.ximg) delete ui.ximg[el.dataset.xkind]; const box = document.getElementById('ximg-' + el.dataset.xkind); if (box) box.innerHTML = ''; }
+  'x-drop-img'(el) { if (ui.ximg) delete ui.ximg[el.dataset.xkind]; const box = document.getElementById('ximg-' + el.dataset.xkind); if (box) box.innerHTML = ''; },
+  'open-photo'(el) {
+    const t = (state.threads || []).find(x => x.id === el.dataset.thread);
+    const msg = t && t.messages.find(x => x.id === el.dataset.id);
+    if (!msg || !msg.image) return;
+    openModal({ type: 'photo', src: msg.image, label: 'Фото' });
+  },
+  async 'save-photo'() {
+    const m = ui.modal; if (!m || !m.src) return;
+    const src = m.src;
+    const name = 'bloom-photo-' + Date.now() + '.jpg';
+    try {
+      let url = src;
+      if (!/^data:/i.test(src)) {
+        const res = await fetch(src);
+        if (!res.ok) throw new Error('fetch');
+        url = URL.createObjectURL(await res.blob());
+      }
+      const a = document.createElement('a'); a.href = url; a.download = name; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+      if (url !== src) setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ } }, 4000);
+      toast('Фото сохраняется.');
+    } catch (e) {
+      window.open(src, '_blank', 'noopener');
+      toast('Открыли фото в новой вкладке — сохраните через меню браузера.');
+    }
+  },
+  'open-photo-tab'() { if (ui.modal && ui.modal.src) window.open(ui.modal.src, '_blank', 'noopener'); }
 });
 
 /* ================= отправка новых форм ================= */
