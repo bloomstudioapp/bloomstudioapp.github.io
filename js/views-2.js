@@ -192,17 +192,22 @@ function circleVideoHTML(m, t) {
 }
 function emojiPanelHTML() {
   if (!ui.emojiOpen) return '';
-  const tab = ui.emojiTab === 'ny' ? 'ny' : 'smile';
+  const tab = ui.emojiTab === 'ny' ? 'ny' : (ui.emojiTab === 'photo' ? 'photo' : 'smile');
+  const myStk = (typeof getMyStickers === 'function') ? getMyStickers() : [];
   const items = tab === 'ny'
     ? EMOJI_NY.map(e => '<button type="button" class="sticker-item" data-action="sticker-send" data-sticker="' + esc(stickerText(e)) + '" aria-label="Отправить новогодний стикер">' + e + '</button>').join('')
-    : EMOJI_SMILE.map(e => '<button type="button" class="emoji-item" data-action="emoji-insert" data-emoji="' + e + '" aria-label="Вставить смайлик ' + e + '">' + e + '</button>').join('');
+    : tab === 'photo'
+      ? (myStk.length ? myStk.map(u => '<button type="button" class="sticker-item my-stk" data-action="sticker-send" data-sticker="[[stk:' + esc(u) + ']]" aria-label="Отправить мой стикер"><img src="' + esc(u) + '" alt="Стикер"></button>').join('') : '<span class="tiny muted" style="padding:10px">Пока нет своих стикеров. Нажмите «Из фото» — выберите любую картинку, она станет стикером.</span>') +
+        '<label class="btn primary sm stk-upload" title="Сделать стикер из любого фото">' + icon('camera') + 'Из фото<input class="sr" type="file" accept="image/*" data-upload="stickerCreate" aria-label="Сделать стикер из фото"></label>'
+      : EMOJI_SMILE.map(e => '<button type="button" class="emoji-item" data-action="emoji-insert" data-emoji="' + e + '" aria-label="Вставить смайлик ' + e + '">' + e + '</button>').join('');
   return '<div class="emoji-panel" id="chat-emoji" role="dialog" aria-label="Смайлики и стикеры">' +
     '<div class="emoji-tabs" role="tablist">' +
       '<button type="button" role="tab" class="etab' + (tab === 'smile' ? ' active' : '') + '" aria-selected="' + (tab === 'smile') + '" data-action="emoji-tab" data-tab="smile">Смайлики</button>' +
-      '<button type="button" role="tab" class="etab' + (tab === 'ny' ? ' active' : '') + '" aria-selected="' + (tab === 'ny') + '" data-action="emoji-tab" data-tab="ny">🎄 Новогодние стикеры</button>' +
+      '<button type="button" role="tab" class="etab' + (tab === 'ny' ? ' active' : '') + '" aria-selected="' + (tab === 'ny') + '" data-action="emoji-tab" data-tab="ny">🎄 Стикеры</button>' +
+      '<button type="button" role="tab" class="etab' + (tab === 'photo' ? ' active' : '') + '" aria-selected="' + (tab === 'photo') + '" data-action="emoji-tab" data-tab="photo">Из фото</button>' +
       '<button type="button" class="emoji-close" type="button" data-action="msg-emoji" aria-label="Закрыть панель">' + icon('close') + '</button>' +
     '</div>' +
-    '<div class="emoji-grid' + (tab === 'ny' ? ' stickers' : '') + '" role="tabpanel">' + items + '</div>' +
+    '<div class="emoji-grid' + (tab !== 'smile' ? ' stickers' : '') + '" role="tabpanel">' + items + '</div>' +
   '</div>';
 }
 
@@ -210,7 +215,7 @@ function threadItemHTML(t) {
   const me = viewer(), peer = threadPeer(t), m = lastMsg(t);
   const un = (t.unread || {})[me.id] || 0;
   let prev = 'Нет сообщений';
-  if (m) prev = (m.video ? 'Видеосообщение' : (m.audio ? 'Голосовое сообщение' : (m.image ? 'Фото' : (isNYSticker(m.text) ? m.text : (m.text || 'Вложение')))));
+  if (m) prev = (m.video ? 'Видеосообщение' : (m.audio ? 'Голосовое сообщение' : (m.image ? 'Фото' : (isNYSticker(m.text) ? m.text : (customStickerUrl(m.text) ? 'Стикер' : (m.text || 'Вложение'))))));
   if (m && m.from === me.id) prev = 'Вы: ' + prev;
   return '<a class="thread' + (ui.param === t.id ? ' active' : '') + '" href="#/messages/' + t.id + '" data-nav="messages/' + t.id + '"' + (ui.param === t.id ? ' aria-current="page"' : '') + '>' +
     avatar(peer, 44) +
@@ -325,7 +330,9 @@ function msgHTML(m, t) {
   }
   if (m.audio) inner += voiceMsgHTML(m, t);
   const st = isNYSticker(m.text);
+  const cstk = customStickerUrl(m.text);
   if (st) inner += '<span class="bubble sticker" role="img" aria-label="Новогодний стикер">' + esc(st) + '</span>';
+  else if (cstk) inner += '<span class="bubble sticker photo-sticker" role="img" aria-label="Стикер"><img src="' + esc(cstk) + '" alt="Стикер"></span>';
   else if (m.text) inner += '<span class="bubble">' + highlightText(m.text, q) + '</span>';
   let meta = '<span class="meta">' + fmtTime(m.at);
   if (own) {
@@ -358,8 +365,10 @@ function chatPaneHTML(t) {
     banner = '<div class="chat-banner" role="status">' + icon('cloud') + '<span>В очереди: ' + qCount + '. Нажмите «Отправить сейчас», чтобы доставить.</span><button class="btn sm dark" type="button" data-action="flush-queue">Отправить сейчас</button></div>';
   }
   const draft = (state.drafts || {})[t.id] || '';
-  const wallStyle = (typeof chatWallStyle === 'function') ? chatWallStyle(t.id) : '';
-  return '<section class="chat" aria-label="Диалог с ' + esc(peer.name) + '">' +
+  const wall = (typeof getChatWall === 'function') ? getChatWall(t.id) : null;
+  const wallStyle = (wall && wall.type !== 'video' && typeof chatWallStyle === 'function') ? chatWallStyle(t.id) : '';
+  const wallVideo = (wall && wall.type === 'video') ? '<video class="chat-wall-video" src="' + esc(wall.value) + '" autoplay muted loop playsinline aria-hidden="true"></video>' : '';
+  return '<section class="chat' + (wall ? ' has-wall' : '') + '" aria-label="Диалог с ' + esc(peer.name) + '">' +
     '<div class="chat-head">' +
       '<button class="icon-btn plain chat-back" type="button" data-nav="messages" aria-label="К списку диалогов">' + icon('arrow-left') + '</button>' +
       avatar(peer, 40) +
@@ -374,7 +383,7 @@ function chatPaneHTML(t) {
       '</details>' +
     '</div>' +
     banner +
-    '<div class="chat-scroll' + (wallStyle ? ' has-wall' : '') + '" id="chat-scroll"' + (wallStyle ? ' style="' + wallStyle + '"' : '') + '>' + (t.messages.length ? list : '<div class="chat-empty">' + icon('chat') + '<strong>Начните разговор</strong><span>Напишите автору первым — сообщение появится здесь.</span></div>') + '</div>' +
+    wallVideo + '<div class="chat-scroll' + (wallStyle ? ' has-wall' : '') + '" id="chat-scroll"' + (wallStyle ? ' style="' + wallStyle + '"' : '') + '>' + (t.messages.length ? list : '<div class="chat-empty">' + icon('chat') + '<strong>Начните разговор</strong><span>Напишите автору первым — сообщение появится здесь.</span></div>') + '</div>' +
     '<div id="chat-attach">' + chatAttachHTML() + '</div>' +
     '<div id="chat-emoji-slot">' + emojiPanelHTML() + '</div>' +
     '<form class="composer-bar" data-form="message" data-thread="' + t.id + '">' +
