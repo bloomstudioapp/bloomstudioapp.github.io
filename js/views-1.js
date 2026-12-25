@@ -342,20 +342,49 @@ function exploreView() {
 }
 
 /* ---------- Идеи для творчества (ИИ-генератор) ---------- */
-const IDEA_CATS = ['Живопись', 'Графика', 'Иллюстрация', 'Фотография', 'Дизайн', 'Украшения', 'Керамика', 'Handmade', 'Одежда'];
+const IDEA_CATS = ['Живопись', 'Графика', 'Иллюстрация', 'Фотография', 'Дизайн', 'Украшения', 'Керамика', 'Handmade', 'Одежда', 'Елочные игрушки'];
+const IDEA_XMAS_SUBJECTS = ['елочный шар с зимним лесом', 'фигурка снегиря на ветке', 'игрушка-домик с тёплым окном', 'ёлочная звезда с узором', 'фигурка кота в снегу', 'шар с северным сиянием', 'игрушка-колокольчик с лентой', 'снежинка из бисера', 'игрушка-каток с фигуркой', 'шишка с золотыми каплями'];
+const IDEA_XMAS_METHODS = ['расписать акрилом по стеклу', 'сделать из папье-маше', 'связать крючком с люрексом', 'расписать деревянную заготовку', 'сделать декупаж с кружевом', 'собрать из бисера и бусин', 'слепить из глины с блёстками', 'расписать точечной росписью', 'обернуть бархатом и нитями', 'сделать прозрачной заливкой'];
+const IDEA_XMAS_TWISTS = ['добавь снежинки и блёстки', 'сделай серию из трёх игрушек', 'используй только синие и серебряные цвета', 'спрячь внутри маленькое послание', 'добавь съёмную ленту-подвес', 'сделай игрушку с подсветкой', 'упакуй в крафтовую коробочку', 'добавь отпечаток снега', 'сделай мини-версию для ёлки', 'включи узор из зимних ягод'];
+function ideaArtUri(idea) {
+  try { return artUri('idea:' + (idea.id || '') + ':' + (idea.cat || ''), 'abstract'); } catch (e) { return ''; }
+}
 const IDEA_SUBJECTS = ['старый балкон после дождя', 'чайная чашка с трещиной', 'тени фонарей на снегу', 'письмо, которое не отправили', 'рынок ранним утром', 'кот, спящий на чертежах', 'заброшенная оранжерея', 'последний трамвай', 'сушёные цветы в книге', 'лужа с отражением неба', 'старая виниловая пластинка', 'зимний лес на рассвете', 'руки в глине', 'окно с морозным узором', 'мост в тумане', 'велосипед у стены', 'пляж зимой', 'шумный двор из окна', 'гербарий с записями', 'свет из окна на полу'];
 const IDEA_METHODS = ['акварелью по мокрой бумаге', 'одной непрерывной линией', 'всего в пяти цветах', 'коллажем из обрывков', 'на тонированной бумаге', 'с жёстким контровым светом', 'крупным планом без лица', 'с эффектом старой плёнки', 'минималистичным силуэтом', 'текстурой отпечатка листа', 'аппликацией из ткани', 'глиной с отпечатком пальцев', 'серебряной нитью', 'мозаикой из кусочков', 'неоновым контуром', 'пастелью на наждачке'];
 const IDEA_TWISTS = ['добавь один яркий акцент', 'спрячь в работе маленькое послание', 'сделай серию из трёх кадров', 'используй только найденные материалы', 'переверни композицию вверх ногами', 'включи в работу надпись от руки', 'покажи процесс, а не результат', 'добавь контраст фактур', 'ограничь себя одним источником света', 'сделай работу по мотивам детского рисунка'];
 function ideaPick(arr, rnd) { return arr[Math.floor(rnd * arr.length) % arr.length]; }
-function generateIdeaSet(n) {
+function generateIdeaSet(n, query, forceCat) {
   const out = [], seen = {};
+  const q = String(query || '').trim();
+  const low = q.toLowerCase();
+  const isXmas = /ёлк|елк|игрушк|новогод|рождеств|снежинк|шар/.test(low) || forceCat === 'Елочные игрушки';
+  const isOtherCat = forceCat && forceCat !== 'Все' && forceCat !== 'Елочные игрушки';
   let guard = 0;
-  while (out.length < (n || 6) && guard++ < 200) {
+  while (out.length < (n || 6) && guard++ < 300) {
     const rnd = Math.random();
-    const cat = ideaPick(IDEA_CATS, rnd);
-    const subject = ideaPick(IDEA_SUBJECTS, Math.random());
-    const method = ideaPick(IDEA_METHODS, Math.random());
-    const twist = ideaPick(IDEA_TWISTS, Math.random());
+    let cat, subject, method, twist;
+    if (isXmas) {
+      cat = 'Елочные игрушки';
+      subject = ideaPick(IDEA_XMAS_SUBJECTS, Math.random());
+      method = ideaPick(IDEA_XMAS_METHODS, Math.random());
+      twist = ideaPick(IDEA_XMAS_TWISTS, Math.random());
+      if (q && !/ёлк|елк|игрушк|новогод|рождеств/.test(low)) subject = q + ': ' + subject;
+    } else if (isOtherCat) {
+      cat = forceCat;
+      subject = q || ideaPick(IDEA_SUBJECTS, Math.random());
+      method = ideaPick(IDEA_METHODS, Math.random());
+      twist = ideaPick(IDEA_TWISTS, Math.random());
+    } else if (q) {
+      cat = forceCat && forceCat !== 'Все' ? forceCat : (ideaPick(IDEA_CATS, Math.random()));
+      subject = q;
+      method = ideaPick(IDEA_METHODS, Math.random());
+      twist = ideaPick(IDEA_TWISTS, Math.random());
+    } else {
+      cat = ideaPick(IDEA_CATS, rnd);
+      subject = ideaPick(IDEA_SUBJECTS, Math.random());
+      method = ideaPick(IDEA_METHODS, Math.random());
+      twist = ideaPick(IDEA_TWISTS, Math.random());
+    }
     if (seen[subject + method]) continue;
     seen[subject + method] = 1;
     out.push({
@@ -369,17 +398,22 @@ function generateIdeaSet(n) {
   return out;
 }
 function ideasViewHTML() {
-  if (!ui.ideas || !ui.ideas.length) ui.ideas = generateIdeaSet(6);
+  if (!ui.ideas || !ui.ideas.length) ui.ideas = generateIdeaSet(6, ui.ideasQuery, ui.ideasCat && ui.ideasCat !== 'Все' ? ui.ideasCat : null);
   const cats = ['Все'].concat(IDEA_CATS);
   const curCat = ui.ideasCat || 'Все';
   const list = curCat === 'Все' ? ui.ideas : ui.ideas.filter(x => x.cat === curCat);
   return '<div class="card ideas-hero">' +
       '<div class="ideas-hero-icon">' + icon('sparkle') + '</div>' +
-      '<div class="ideas-hero-text"><strong>Идеи для творчества от ИИ</strong><span>Не знаете, с чего начать? Сгенерируйте свежие темы, техники и маленькие творческие вызовы.</span></div>' +
+      '<div class="ideas-hero-text"><strong>Идеи для творчества от ИИ</strong><span>Не знаете, с чего начать? Сгенерируйте свежие темы, техники и маленькие творческие вызовы — или введите свой запрос.</span></div>' +
       '<button class="btn primary" type="button" data-action="ideas-generate">' + icon('sparkle') + 'Сгенерировать ещё</button>' +
+    '</div>' +
+    '<div class="idea-prompt">' +
+      '<input id="ideas-prompt" type="text" maxlength="80" value="' + esc(ui.ideasQuery || '') + '" placeholder="Например: елочные игрушки, керамика, зимний лес…" aria-label="Запрос для генератора идей">' +
+      '<button class="btn soft" type="button" data-action="ideas-generate">' + icon('sparkle') + 'По запросу</button>' +
     '</div>' +
     '<div class="chips ideas-chips">' + cats.map(c => '<button class="chip' + (curCat === c ? ' active' : '') + '" type="button" data-action="ideas-cat" data-cat="' + esc(c) + '" aria-pressed="' + (curCat === c) + '">' + esc(c) + '</button>').join('') + '</div>' +
     (list.length ? '<div class="ideas-grid">' + list.map((idea, i) => '<article class="card idea-card">' +
+      '<div class="idea-media"><img src="' + esc(ideaArtUri(idea)) + '" alt="Пример работы: ' + esc(idea.title) + '" loading="lazy"></div>' +
       '<div class="idea-top"><span class="chip accent">' + esc(idea.cat) + '</span><span class="idea-num">#' + String(i + 1).padStart(2, '0') + '</span></div>' +
       '<h3>' + esc(idea.title) + '</h3>' +
       '<p>' + esc(idea.text) + '</p>' +
