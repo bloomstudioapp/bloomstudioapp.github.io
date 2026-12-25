@@ -860,10 +860,29 @@ document.addEventListener('change', async function (e) {
     } else if (key === 'newyear') {
       state.settings.newyear = val; save(); render();
     } else if (key === 'browserNotif') {
-      if (val && typeof Notification !== 'undefined' && Notification.permission === 'default') {
-        try { await Notification.requestPermission(); } catch (e) { /* ignore */ }
+      if (val) {
+        if (typeof pushSupported === 'function' && !pushSupported()) {
+          state.settings.browserNotif = false; save(); render();
+          toast(pushUnsupportedHint());
+          return;
+        }
+        let res = { ok: false };
+        try { res = await enablePushSubscription(true); } catch (e) { res = { ok: false, reason: 'error' }; }
+        if (!res || !res.ok) {
+          state.settings.browserNotif = false; save(); render();
+          if (res && res.reason === 'denied') toast('Уведомления запрещены в настройках браузера. Разрешите их для этого сайта и попробуйте снова.');
+          else if (res && res.reason === 'prompt') toast('Нужно разрешить уведомления в запросе браузера.');
+          else if (res && res.reason === 'unsupported' && typeof pushUnsupportedHint === 'function') toast(pushUnsupportedHint());
+          else toast('Не удалось включить уведомления. Проверьте интернет и попробуйте снова.');
+          return;
+        }
+        state.settings.browserNotif = true; save(); render();
+        toast(Backend.mode === 'supabase' ? 'Уведомления включены — они придут, даже когда приложение закрыто.' : 'Уведомления включены на этом устройстве.');
+      } else {
+        state.settings.browserNotif = false; save();
+        if (typeof disablePushSubscription === 'function') { try { await disablePushSubscription(); } catch (e) { /* ignore */ } }
+        render();
       }
-      state.settings.browserNotif = val; save(); render();
     } else if (key.indexOf('notif.') === 0) {
       state.settings.notif[key.slice(6)] = val; save();
     }
