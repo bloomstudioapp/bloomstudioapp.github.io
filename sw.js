@@ -1,6 +1,6 @@
 /* Bloom Studio — service worker: офлайн-оболочка сайта.
    Кэширует только файлы своего origin; запросы к Supabase идут только через сеть. */
-const CACHE = 'bloom-studio-shell-v9';
+const CACHE = 'bloom-studio-shell-v10';
 const SHELL = [
   './',
   './index.html',
@@ -59,4 +59,35 @@ self.addEventListener('fetch', function (event) {
       return hit || net;
     })
   );
+});
+
+/* Web Push: уведомления приходят, даже когда приложение закрыто */
+self.addEventListener('push', function (event) {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = { title: 'Bloom Studio', body: event.data ? event.data.text() : '' }; }
+  const title = data.title || 'Bloom Studio';
+  const opts = {
+    body: data.body || '',
+    icon: './icons/icon-192.png',
+    badge: './icons/icon-192.png',
+    tag: data.tag || ('bloom-' + Date.now()),
+    renotify: true,
+    data: { url: data.url || './' }
+  };
+  event.waitUntil(self.registration.showNotification(title, opts));
+});
+
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || './';
+  event.waitUntil((async function () {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of list) {
+      if (c.url && c.url.indexOf(self.registration.scope) === 0) {
+        try { if ('navigate' in c) await c.navigate(target); } catch (e) { /* ignore */ }
+        try { return await c.focus(); } catch (e) { /* ignore */ }
+      }
+    }
+    if (self.clients.openWindow) return self.clients.openWindow(target);
+  })());
 });
