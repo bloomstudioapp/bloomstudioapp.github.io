@@ -373,6 +373,8 @@ function chatPaneHTML(t) {
       '<button class="icon-btn plain chat-back" type="button" data-nav="messages" aria-label="К списку диалогов">' + icon('arrow-left') + '</button>' +
       avatar(peer, 40) +
       '<div class="who"><strong>' + esc(peer.name) + '</strong><span id="chat-sub" data-handle="@' + esc(peer.handle) + '" aria-live="polite"' + (typingOn ? ' class="typing"' : '') + '>' + (typingOn ? 'печатает…' : '@' + esc(peer.handle)) + '</span></div>' +
+      '<button class="icon-btn plain" type="button" data-action="call-audio" data-thread="' + t.id + '" aria-label="Аудиозвонок" title="Аудиозвонок">' + icon('phone') + '</button>' +
+      '<button class="icon-btn plain" type="button" data-action="call-video" data-thread="' + t.id + '" aria-label="Видеозвонок" title="Видеозвонок">' + icon('video') + '</button>' +
       '<button class="icon-btn plain" type="button" data-action="open-chat-theme" aria-label="Обои чата" title="Обои чата">' + icon('image') + '</button>' +
       '<button class="icon-btn plain" type="button" data-nav="profile/' + peer.id + '" aria-label="Открыть профиль: ' + esc(peer.name) + '" title="Профиль">' + icon('user') + '</button>' +
       '<details class="chat-menu"><summary class="icon-btn plain" aria-label="Настройки чата" title="Настройки чата">' + icon('more') + '</summary>' +
