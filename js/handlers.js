@@ -31,6 +31,7 @@ async function startVoiceRec() {
       ui.voice = { data: String(fr.result), dur: dur, threadId: rec.threadId };
       const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
       const mi = $('#msg-input'); if (mi) { try { mi.focus(); } catch (e) { /* ignore */ } }
+      if (typeof onVoiceReady === 'function') { try { onVoiceReady(); } catch (e2) { /* ignore */ } }
     };
     fr.onerror = function () { toast('Не удалось сохранить запись.'); };
     fr.readAsDataURL(blob);
@@ -645,6 +646,7 @@ document.addEventListener('submit', async function (e) {
   if (kind === 'auth') return handleAuthSubmit(f);
   if (kind === 'message') return sendMessage(f.dataset.thread, f);
   if (kind === 'post' || kind === 'story' || kind === 'product' || kind === 'service') return publishFromForm(kind, f);
+  if (typeof handleExtraSubmit === 'function' && await handleExtraSubmit(kind, f)) return;
   if (!me) {
     if (kind === 'comment' || kind === 'report') needAuth('Войдите, чтобы продолжить.');
     return;
@@ -747,7 +749,8 @@ document.addEventListener('submit', async function (e) {
     const title = $('#eprod-title').value.trim(), price = parseInt($('#eprod-price').value, 10), desc = $('#eprod-desc').value.trim();
     if (!title) return fail('Укажите название товара.');
     if (!price || price < 1) return fail('Укажите цену больше нуля.');
-    try { await dbUpdateProduct(p.id, { title: title, price: price, category: $('#eprod-cat').value, desc: desc.slice(0, 600) }); }
+    const esec = $('#eprod-secret');
+    try { await dbUpdateProduct(p.id, { title: title, price: price, category: $('#eprod-cat').value, desc: desc.slice(0, 600), secret: !!(esec && esec.checked) }); }
     catch (e2) { return fail((e2 && e2.message) || 'Не удалось сохранить товар.'); }
     ui.modal = null; renderModal(); toast('Товар обновлён.'); render();
     return;
@@ -761,7 +764,8 @@ document.addEventListener('submit', async function (e) {
     if (!title) return fail('Укажите название услуги.');
     if (!from || from < 1) return fail('Укажите цену «от» больше нуля.');
     if (to && to < from) return fail('Цена «до» не может быть меньше цены «от».');
-    try { await dbUpdateService(s.id, { title: title, desc: desc, priceFrom: from, priceTo: to || null, term: term }); }
+    const esec2 = $('#eserv-secret');
+    try { await dbUpdateService(s.id, { title: title, desc: desc, priceFrom: from, priceTo: to || null, term: term, secret: !!(esec2 && esec2.checked) }); }
     catch (e2) { return fail((e2 && e2.message) || 'Не удалось сохранить услугу.'); }
     ui.modal = null; renderModal(); toast('Услуга обновлена.'); render();
     return;
