@@ -1,0 +1,399 @@
+/* Bloom Studio — views part 1: shell, auth, home, explore, create */
+'use strict';
+
+function shellView() {
+  const me = viewer();
+  const guest = isGuest();
+  const un = guest ? 0 : unreadNotifs(), um = guest ? 0 : unreadMsgs();
+  const activeOrders = guest ? 0 : state.orders.filter(o => (o.buyerId === me.id || o.sellerId === me.id) && ['new', 'accepted', 'done'].indexOf(o.status) !== -1).length;
+  const theme = resolvedTheme();
+  const tLabel = theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему';
+  const allNav = [
+    ['home', 'Главная', 'home', 0],
+    ['explore', 'Обзор', 'compass', 0],
+    ['create', 'Создать', 'plus', 0],
+    ['shop', 'Магазин', 'bag', activeOrders],
+    ['messages', 'Сообщения', 'chat', um],
+    ['profile', 'Профиль', 'user', 0]
+  ];
+  const navItems = guest ? allNav.filter(it => ['home', 'explore', 'shop', 'profile'].indexOf(it[0]) !== -1) : allNav;
+  const active = ui.view;
+  const sideNav = navItems.map(([v, label, ic, badge]) =>
+    '<a class="nav-link ' + (active === v ? 'active' : '') + '" href="#/' + v + '" data-nav="' + v + '"' + (active === v ? ' aria-current="page"' : '') + '>' + icon(ic) + '<span>' + label + '</span>' + (badge ? '<span class="badge">' + badge + '</span>' : '') + '</a>'
+  ).join('');
+
+  const bottomItems = guest
+    ? [['home', 'Главная', 'home', 0], ['explore', 'Обзор', 'compass', 0], ['shop', 'Магазин', 'bag', activeOrders], ['auth', 'Войти', 'user', 0]]
+    : [['home', 'Главная', 'home', 0], ['explore', 'Обзор', 'compass', 0], ['create', 'Создать', 'plus', 0], ['shop', 'Магазин', 'bag', activeOrders], ['profile', 'Профиль', 'user', 0]];
+  const bottomNav = bottomItems.map(([v, label, ic, badge]) => {
+    const cls = 'bottom-nav-item' + (v === 'create' ? ' create-nav' : '') + (active === v ? ' active' : '');
+    const inner = (v === 'create' ? '<span class="plus-wrap">' + icon(ic) + '</span>' : icon(ic)) + '<span>' + label + '</span>' + (badge ? '<span class="badge">' + badge + '</span>' : '');
+    return '<a class="' + cls + '" href="#/' + v + '" data-nav="' + v + '"' + (active === v ? ' aria-current="page"' : '') + '>' + inner + '</a>';
+  }).join('');
+
+  const views = { home: homeView, explore: exploreView, create: createView, shop: shopView, messages: messagesView, profile: profileView, notifications: notificationsView, settings: settingsView, help: helpView };
+  const viewHtml = (views[active] || homeView)();
+
+  const sideTools = guest
+    ? '<button class="icon-btn" id="theme-toggle" type="button" data-action="toggle-theme" aria-label="' + tLabel + '" aria-pressed="' + (theme === 'dark') + '" title="' + tLabel + '">' + icon(theme === 'dark' ? 'sun' : 'moon') + '</button>' +
+      '<button class="icon-btn" type="button" data-nav="help" aria-label="Помощь" title="Помощь">' + icon('help') + '</button>'
+    : '<button class="icon-btn" id="theme-toggle" type="button" data-action="toggle-theme" aria-label="' + tLabel + '" aria-pressed="' + (theme === 'dark') + '" title="' + tLabel + '">' + icon(theme === 'dark' ? 'sun' : 'moon') + '</button>' +
+      '<button class="icon-btn" type="button" data-nav="notifications" aria-label="Уведомления' + (un ? ', новых: ' + un : '') + '" title="Уведомления">' + icon('bell') + (un ? '<span class="badge">' + un + '</span>' : '') + '</button>' +
+      '<button class="icon-btn" type="button" data-nav="settings" aria-label="Настройки" title="Настройки">' + icon('settings') + '</button>' +
+      '<button class="icon-btn" type="button" data-action="logout" aria-label="Выйти из аккаунта" title="Выйти">' + icon('logout') + '</button>';
+
+  const sideFoot = guest
+    ? '<div class="guest-box"><button class="btn primary block" type="button" data-nav="auth">Войти</button><span class="small muted">Гостевой просмотр: лента, обзор, магазин и профили авторов. Чтобы публиковать, писать и заказывать, войдите.</span></div>'
+    : '<button class="me-card" type="button" data-nav="profile" aria-label="Открыть мой профиль">' + avatar(me, 38) + '<span class="who"><strong>' + esc(me.name) + '</strong><span>@' + esc(me.handle) + (Backend.mode === 'demo' ? ' · демо' : '') + '</span></span>' + icon('settings') + '</button>';
+
+  const topActions = guest
+    ? '<button class="btn primary sm" type="button" data-nav="auth">Войти</button>' +
+      '<button class="icon-btn plain" type="button" data-action="toggle-theme" aria-label="' + tLabel + '" aria-pressed="' + (theme === 'dark') + '">' + icon(theme === 'dark' ? 'sun' : 'moon') + '</button>'
+    : '<button class="icon-btn plain" type="button" data-nav="messages" aria-label="Сообщения' + (um ? ', непрочитанных: ' + um : '') + '">' + icon('chat') + (um ? '<span class="badge">' + um + '</span>' : '') + '</button>' +
+      '<button class="icon-btn plain" type="button" data-nav="notifications" aria-label="Уведомления' + (un ? ', новых: ' + un : '') + '">' + icon('bell') + (un ? '<span class="badge">' + un + '</span>' : '') + '</button>' +
+      '<button class="icon-btn plain" type="button" data-action="toggle-theme" aria-label="' + tLabel + '" aria-pressed="' + (theme === 'dark') + '">' + icon(theme === 'dark' ? 'sun' : 'moon') + '</button>';
+
+  return '' +
+    '<a class="skip-link" href="#view" data-action="skip-content">Перейти к содержимому</a>' +
+    '<div class="app-shell">' +
+      '<aside class="sidebar" aria-label="Основная навигация">' +
+        '<a class="brand" href="#/home" data-nav="home" aria-label="Bloom Studio — на главную"><span class="logo-mark">B.</span><span class="brand-text"><strong>Bloom Studio</strong><span>творческая платформа</span></span></a>' +
+        '<nav class="nav">' + sideNav + '</nav>' +
+        '<div class="sidebar-foot">' +
+          '<div class="net-row">' + netPillHTML() + (Backend.mode === 'demo' ? '<button class="chip" type="button" data-action="use-demo" title="Демо-режим: данные только в этом браузере">Демо</button>' : '') + '</div>' +
+          '<div class="side-tools">' + sideTools + '</div>' +
+          sideFoot +
+        '</div>' +
+      '</aside>' +
+      '<div class="main">' +
+        '<header class="topbar">' +
+          '<a class="brand-mini" href="#/home" data-nav="home"><span class="logo-mark">B.</span>Bloom Studio</a>' +
+          topActions +
+        '</header>' +
+        '<main class="view" id="view" tabindex="-1">' + viewHtml + '</main>' +
+      '</div>' +
+      '<nav class="bottom-nav" aria-label="Навигация">' + bottomNav + '</nav>' +
+      '<button class="to-top" id="to-top" type="button" data-action="to-top" aria-label="Наверх" title="Наверх">' + icon('arrow-up') + '</button>' +
+    '</div>';
+}
+
+/* ---------- auth ---------- */
+function authView() {
+  const mode = ui.authMode || 'login';
+  const isReg = mode === 'register';
+  const isRec = mode === 'recovery';
+  const supa = Backend.mode === 'supabase';
+  let host = '';
+  try { host = supa && Backend.cfg && Backend.cfg.url ? Backend.cfg.url.replace(/^https?:\/\//, '') : ''; } catch (e) { host = ''; }
+
+  const title = isRec ? 'Новый пароль' : isReg ? 'Создать аккаунт' : 'Вход в Bloom Studio';
+  const lead = isRec ? 'Придумайте новый пароль для своего аккаунта.' : isReg ? 'Несколько шагов — и у вас есть страница автора.' : 'Рады видеть вас снова.';
+
+  let form = '';
+  if (isRec) {
+    form = '<form id="auth-form" data-form="auth" data-mode="recovery" novalidate>' +
+      '<div class="field"><label for="af-pass">Новый пароль</label><div class="pass-wrap"><input id="af-pass" name="password" type="password" autocomplete="new-password" placeholder="Минимум 6 символов"><button class="pass-toggle" type="button" data-action="toggle-pass" data-for="af-pass" aria-label="Показать пароль" aria-pressed="false" title="Показать пароль">' + icon('eye') + '</button></div></div>' +
+      '<p class="form-error" id="auth-error" role="alert"></p>' +
+      '<button class="btn primary block" type="submit">Сохранить пароль</button>' +
+      '</form>';
+  } else {
+    form = '<form id="auth-form" data-form="auth" data-mode="' + mode + '" novalidate>' +
+      (isReg ? '<div class="field"><label for="af-name">Имя<span class="req" aria-hidden="true">*</span></label><input id="af-name" name="name" type="text" autocomplete="name" placeholder="Как вас представить" aria-required="true" value="' + esc(ui.authName || '') + '"></div>' : '') +
+      (isReg ? '<div class="field"><label for="af-handle">Никнейм<span class="req" aria-hidden="true">*</span></label><input id="af-handle" name="handle" type="text" autocomplete="username" placeholder="латиница, цифры, подчёркивание" aria-required="true" value="' + esc(ui.authHandle || '') + '"></div>' : '') +
+      '<div class="field"><label for="af-email">Email<span class="req" aria-hidden="true">*</span></label><input id="af-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" aria-required="true" value="' + esc(ui.authEmail || '') + '"></div>' +
+      '<div class="field"><label for="af-pass">Пароль<span class="req" aria-hidden="true">*</span></label><div class="pass-wrap"><input id="af-pass" name="password" type="password" autocomplete="' + (isReg ? 'new-password' : 'current-password') + '" placeholder="Минимум 6 символов" aria-required="true"><button class="pass-toggle" type="button" data-action="toggle-pass" data-for="af-pass" aria-label="Показать пароль" aria-pressed="false" title="Показать пароль">' + icon('eye') + '</button></div></div>' +
+      '<p class="form-error" id="auth-error" role="alert"></p>' +
+      '<p class="form-ok" id="auth-ok" role="status"></p>' +
+      '<button class="btn primary block" type="submit">' + (isReg ? 'Создать аккаунт' : 'Войти') + '</button>' +
+      '</form>' +
+      (supa && !isReg ? '<p class="auth-alt" style="margin-top:-4px;display:flex;justify-content:center;gap:12px;flex-wrap:wrap"><button class="link" type="button" data-action="auth-magic">Войти по ссылке на почту</button><span class="muted" aria-hidden="true">·</span><button class="link" type="button" data-action="auth-reset">Забыли пароль?</button></p>' : '');
+  }
+
+  let extra = '<button class="btn ghost block" type="button" data-action="browse-guest">Смотреть ленту без входа</button>';
+  if (supa) {
+    extra += '<div class="auth-demo">' + icon('sparkle') + '<span>Подключено к Supabase' + (host ? ': <code>' + esc(host) + '</code>' : '') + '. Аккаунт, работы, заказы и сообщения хранятся в облаке и синхронизируются между устройствами.</span></div>' +
+      '<p class="auth-alt"><button class="link" type="button" data-action="use-demo">Открыть демо-режим без сервера</button></p>';
+  } else {
+    extra += '<button class="btn ghost block" type="button" data-action="demo-login">Продолжить как Мира (демо-доступ)</button>' +
+      '<div class="auth-demo">' + icon('sparkle') + '<span>Демо-режим: аккаунт и данные хранятся только в этом браузере. Демо-доступ: <code>demo@bloom.studio</code> · <code>bloom123</code>.</span></div>' +
+      (readSupabaseConfig().url && hasSupabaseLib() ? '<p class="auth-alt"><button class="link" type="button" data-action="use-supabase">Вернуться к подключению Supabase</button></p>' : '');
+  }
+
+  const errNote = Backend.remoteError ? '<p class="form-error show" role="alert">' + esc(Backend.remoteError) + '</p>' : '';
+
+  return '' +
+    '<div class="auth-wrap">' +
+      '<div class="auth-side">' +
+        '<a class="brand" href="#/auth"><span class="logo-mark">B.</span><span class="brand-text"><strong>Bloom Studio</strong><span>творческая платформа</span></span></a>' +
+        '<div class="auth-hero"><h1>Твори.<br>Делись.<br><em>Развивайся.</em></h1><p>Единое пространство для творчества, общения, портфолио и дела — от первой работы до собственного заказа.</p></div>' +
+        '<ul class="auth-points">' +
+          '<li>' + icon('layers') + '<span>Портфолио и коллекции работ в одном профиле</span></li>' +
+          '<li>' + icon('bag') + '<span>Витрина товаров, услуги и заказы без лишних сервисов</span></li>' +
+          '<li>' + icon('chat') + '<span>Личные сообщения с экономией трафика при слабой сети</span></li>' +
+        '</ul>' +
+        '<div class="auth-foot">Bloom Studio · ' + (supa ? 'облачная версия' : 'демо-версия интерфейса') + '</div>' +
+      '</div>' +
+      '<div class="auth-main"><div class="auth-card">' +
+        '<span class="logo-mark" aria-hidden="true">B.</span>' +
+        '<div><h2>' + title + '</h2><p class="lead">' + lead + '</p></div>' +
+        errNote +
+        form +
+        (!isRec ? '<p class="auth-alt">' + (isReg ? 'Уже есть аккаунт?' : 'Впервые здесь?') + ' <button class="link" type="button" data-action="auth-mode" data-mode="' + (isReg ? 'login' : 'register') + '">' + (isReg ? 'Войти' : 'Создать аккаунт') + '</button></p>' : '') +
+        extra +
+      '</div></div>' +
+    '</div>';
+}
+
+/* ---------- home ---------- */
+function postCardHTML(p) {
+  const u = userById(p.userId), me = viewer();
+  const liked = p.likes.includes(me.id), saved = (me.saved || []).includes(p.id);
+  const imgs = (p.images || []).slice(0, 4);
+  const extra = (p.images || []).length > 4;
+  let media = '';
+  if (imgs.length) {
+    const cls = 'post-media n' + imgs.length;
+    media = '<div class="' + cls + '">' + imgs.map((ref, i) =>
+      '<button class="pm-btn' + (extra && i === 3 ? ' more' : '') + '" type="button" data-action="open-post" data-id="' + p.id + '" aria-label="Открыть публикацию: ' + esc(p.text.slice(0, 40)) + '"' + (extra && i === 3 ? ' data-more="+' + (p.images.length - 4) + '"' : '') + '><img src="' + imgSrc(ref) + '" alt="Работа: ' + esc(p.text.slice(0, 60)) + '"></button>'
+    ).join('') + '</div>';
+  }
+  const long = p.text && p.text.length > 190;
+  return '' +
+    '<article class="card post" id="post-' + p.id + '" data-post="' + p.id + '">' +
+      '<div class="post-head">' +
+        '<button type="button" data-nav="profile/' + u.id + '" aria-label="Профиль: ' + esc(u.name) + '">' + avatar(u, 42) + '</button>' +
+        '<div class="who"><button type="button" data-nav="profile/' + u.id + '">' + esc(u.name) + '</button><div class="meta"><span>@' + esc(u.handle) + '</span><span>·</span><time datetime="' + new Date(p.at).toISOString() + '">' + timeAgo(p.at) + '</time></div></div>' +
+        '<span class="spacer"></span>' +
+        (p.category ? '<span class="chip accent">' + esc(p.category) + '</span>' : '') +
+      '</div>' +
+      media +
+      '<div class="post-body">' +
+        '<p class="post-text' + (long ? ' clamp' : '') + '">' + esc(p.text) + '</p>' +
+        (p.tags && p.tags.length ? '<div class="post-tags">' + p.tags.map(t => '<span>#' + esc(t) + '</span>').join('') + '</div>' : '') +
+      '</div>' +
+      '<div class="post-actions">' +
+        '<button class="act like-btn' + (liked ? ' liked' : '') + '" type="button" data-action="like-post" data-id="' + p.id + '" aria-pressed="' + liked + '" aria-label="Нравится, отметок: ' + p.likes.length + '">' + icon('heart') + '<span class="cnt">' + p.likes.length + '</span></button>' +
+        '<button class="act" type="button" data-action="open-post" data-id="' + p.id + '" aria-label="Комментарии, всего: ' + p.comments.length + '">' + icon('comment') + '<span class="cnt">' + p.comments.length + '</span></button>' +
+        '<button class="act" type="button" data-action="share-post" data-id="' + p.id + '" aria-label="Поделиться публикацией">' + icon('share') + '</button>' +
+        '<span style="flex:1"></span>' +
+        '<button class="act' + (saved ? ' saved' : '') + '" type="button" data-action="save-post" data-id="' + p.id + '" aria-pressed="' + saved + '" aria-label="Сохранить публикацию">' + icon('bookmark') + '</button>' +
+      '</div>' +
+    '</article>';
+}
+
+function homeView() {
+  const me = viewer();
+  const stories = state.stories.slice().sort((a, b) => b.at - a.at);
+  const seenAll = id => state.stories.filter(s => s.userId === id).every(s => (me.seenStories || []).includes(s.id));
+  const firstByUser = [];
+  const usedU = {};
+  stories.forEach(s => { if (!usedU[s.userId]) { usedU[s.userId] = true; firstByUser.push(s); } });
+  const storiesHtml = firstByUser.map(s => {
+    const u = userById(s.userId);
+    return '<button class="story" type="button" data-action="story-open" data-id="' + s.id + '" aria-label="История: ' + esc(u.name) + '">' +
+      '<span class="story-ring' + (seenAll(s.userId) ? ' seen' : '') + '">' + avatar(u, 60) + '</span><span class="nm">' + (u.id === me.id ? 'Вы' : esc(u.name.split(' ')[0])) + '</span></button>';
+  }).join('');
+
+  const posts = state.posts.slice().sort((a, b) => b.at - a.at).filter(p => p.visibility !== 'private' || p.userId === me.id);
+  const limit = ui.feedLimit || 6;
+  const visible = posts.slice(0, limit);
+  let feed = visible.map(postCardHTML).join('');
+  if (posts.length > visible.length) {
+    feed += '<button class="btn ghost block" type="button" data-action="feed-more">Показать ещё · осталось ' + (posts.length - visible.length) + '</button>';
+  }
+  if (!posts.length) {
+    feed = '<div class="empty"><strong>В ленте пока тихо</strong>' + (isGuest()
+      ? 'Пока никто ничего не опубликовал. Войдите, чтобы поделиться первой работой, или загляните в «Обзор».'
+      : 'Поделитесь первой работой — её увидят другие авторы. Загляните в «Обзор», чтобы найти тех, на кого стоит подписаться.') +
+      '<br><button class="btn primary sm" type="button" data-action="quick-create" data-tab="post">Создать публикацию</button> <a class="btn ghost sm" href="#/explore" data-nav="explore">Открыть обзор</a></div>';
+  }
+
+  const recWorks = state.works.filter(w => w.userId !== me.id && !isFollowing(w.userId)).sort((a, b) => b.likes - a.likes).slice(0, 4);
+  const recWorks2 = recWorks.length ? recWorks : state.works.filter(w => w.userId !== me.id).slice(0, 4);
+  const recHtml = recWorks2.map(w => {
+    const u = userById(w.userId);
+    return '<button class="rec" type="button" data-action="open-work" data-id="' + w.id + '" aria-label="Работа: ' + esc(w.title) + ', автор ' + esc(u.name) + '">' +
+      '<img src="' + imgSrc(w.image) + '" alt="' + esc(w.title) + '"><span class="likes">' + icon('heart') + w.likes + '</span></button>';
+  }).join('');
+
+  const popular = state.users.filter(u => u.id !== me.id).sort((a, b) => followersCount(b.id) - followersCount(a.id)).slice(0, 4);
+  const popularHtml = popular.map(u => {
+    const works = state.works.filter(w => w.userId === u.id).length;
+    return '<div class="mini-author">' + avatar(u, 40) +
+      '<button class="who" type="button" data-nav="profile/' + u.id + '" style="background:none;border:0;padding:0;text-align:left"><strong>' + esc(u.name) + '</strong><span>' + (u.dirs && u.dirs[0] ? esc(u.dirs[0]) : 'автор') + ' · ' + works + ' работ</span></button>' +
+      (isGuest() ? '' : followBtn(u)) + '</div>';
+  }).join('');
+
+  const tagMap = {};
+  state.posts.forEach(p => (p.tags || []).forEach(t => { tagMap[t] = (tagMap[t] || 0) + 1; }));
+  const tags = Object.keys(tagMap).sort((a, b) => tagMap[b] - tagMap[a]).slice(0, 10);
+
+  return '' +
+    '<div class="container">' +
+      '<div class="home-grid">' +
+        '<section class="feed-col" aria-label="Лента">' +
+          '<div class="page-head" style="margin-bottom:0"><div><h1>Лента</h1><p class="sub">' + (isGuest() ? 'Открытые публикации авторов. Войдите, чтобы подписываться, писать и продавать.' : 'Работы авторов, на которых вы подписаны, и то, что стоит заметить.') + '</p></div></div>' +
+          '<div class="stories" aria-label="Истории">' +
+            (!isGuest() ? '<button class="story story-add" type="button" data-action="quick-create" data-tab="story" aria-label="Добавить историю"><span class="story-ring">' + icon('plus') + '</span><span class="nm">Добавить</span></button>' : '') +
+            storiesHtml +
+          '</div>' +
+          '<div class="card composer">' + avatar(me, 42) +
+            '<button class="composer-open" type="button" data-action="quick-create" data-tab="post">' + (isGuest() ? 'Войдите, чтобы поделиться работой…' : 'Поделитесь работой или мыслью…') + '</button>' +
+            '<div class="composer-quick">' +
+              '<button class="icon-btn" type="button" data-action="quick-create" data-tab="post" aria-label="Публикация с фото" title="Публикация с фото">' + icon('image') + '</button>' +
+              '<button class="icon-btn" type="button" data-action="quick-create" data-tab="product" aria-label="Выставить товар" title="Выставить товар">' + icon('bag') + '</button>' +
+              '<button class="icon-btn" type="button" data-action="quick-create" data-tab="service" aria-label="Предложить услугу" title="Предложить услугу">' + icon('tag') + '</button>' +
+            '</div>' +
+          '</div>' +
+          feed +
+        '</section>' +
+        '<aside class="rail" aria-label="Рекомендации">' +
+          '<div class="card rail-card"><h3>' + icon('sparkle') + 'Рекомендации для вас</h3><div class="rec-grid">' + recHtml + '</div></div>' +
+          '<div class="card rail-card"><h3>' + icon('users') + 'Популярные авторы</h3>' + popularHtml + '</div>' +
+          '<div class="card rail-card"><h3>' + icon('tag') + 'Темы</h3><div class="tag-cloud">' + tags.map(t => '<button class="chip" type="button" data-action="search-tag" data-tag="' + esc(t) + '">#' + esc(t) + '</button>').join('') + '</div></div>' +
+        '</aside>' +
+      '</div>' +
+    '</div>';
+}
+
+/* ---------- explore ---------- */
+function workCardHTML(w) {
+  const u = userById(w.userId);
+  return '<button class="work-card" type="button" data-action="open-work" data-id="' + w.id + '" aria-label="Открыть работу: ' + esc(w.title) + '">' +
+    '<span class="wc-img"><img src="' + imgSrc(w.image) + '" alt="' + esc(w.title) + '"><span class="wc-like">' + icon('heart') + w.likes + '</span></span>' +
+    '<span class="wc-body"><strong>' + esc(w.title) + '</strong><span>' + esc(u.name) + ' · ' + esc(w.category || '') + '</span></span></button>';
+}
+function productCardHTML(p) {
+  const u = userById(p.userId);
+  return '<article class="prod-card">' +
+    '<button class="prod-img" type="button" data-action="open-product" data-id="' + p.id + '" aria-label="Открыть товар: ' + esc(p.title) + '"><img src="' + imgSrc(p.image) + '" alt="' + esc(p.title) + '"></button>' +
+    '<div class="prod-body"><h3>' + esc(p.title) + '</h3><div class="price">' + money(p.price) + '</div><div class="seller">' + esc(u.name) + '</div>' +
+    '<button class="btn primary sm" type="button" data-action="open-product" data-id="' + p.id + '">Заказать</button></div></article>';
+}
+function serviceCardHTML(s) {
+  const u = userById(s.userId);
+  return '<article class="prod-card">' +
+    '<button class="prod-img" type="button" data-action="open-service" data-id="' + s.id + '" aria-label="Открыть услугу: ' + esc(s.title) + '"><img src="' + imgSrc(s.examples && s.examples[0] ? s.examples[0] : s.image) + '" alt="' + esc(s.title) + '"></button>' +
+    '<div class="prod-body"><h3>' + esc(s.title) + '</h3><div class="price" style="font-size:14px">' + rangeText(s.priceFrom, s.priceTo) + '</div><div class="seller">' + esc(u.name) + ' · срок ' + esc(s.term) + '</div>' +
+    '<button class="btn primary sm" type="button" data-action="open-service" data-id="' + s.id + '">Оставить заявку</button></div></article>';
+}
+function authorCardHTML(u) {
+  const works = state.works.filter(w => w.userId === u.id).length;
+  return '<article class="card author-card">' +
+    '<div class="author-top"><button type="button" data-nav="profile/' + u.id + '" aria-label="Профиль: ' + esc(u.name) + '">' + avatar(u, 46) + '</button>' +
+    '<button class="who" type="button" data-nav="profile/' + u.id + '" style="background:none;border:0;padding:0;text-align:left"><strong>' + esc(u.name) + '</strong><span>@' + esc(u.handle) + '</span></button></div>' +
+    '<p>' + esc(u.bio) + '</p>' +
+    '<div class="author-foot"><span class="small muted">' + followersCount(u.id) + ' подписчиков · ' + works + ' работ</span>' + followBtn(u) + '</div></article>';
+}
+
+function exploreResults() {
+  const me = meUser();
+  const q = (ui.exploreQuery || '').trim().toLowerCase();
+  const match = (parts) => !q || parts.join(' ').toLowerCase().includes(q);
+  if (ui.exploreTab === 'authors') {
+    const list = state.users.filter(u => match([u.name, u.handle, (u.dirs || []).join(' '), u.bio]));
+    if (!list.length) return emptyBlock('Никого не нашли', 'Попробуйте другое имя или никнейм.');
+    return '<div class="authors-grid">' + list.map(authorCardHTML).join('') + '</div>';
+  }
+  if (ui.exploreTab === 'shop') {
+    const prods = state.products.filter(p => (ui.exploreCat === 'Все' || p.category === ui.exploreCat) && match([p.title, p.desc, p.category, userById(p.userId).name]));
+    const sList = state.services.filter(s => (ui.exploreCat === 'Все' || (s.examples && s.examples.some(ref => {
+      const w = state.works.find(x => x.image === ref) || null; return w ? w.category === ui.exploreCat : false;
+    }))) && match([s.title, s.desc, userById(s.userId).name]));
+    const html = '<div class="section-title">Товары · ' + prods.length + '</div>' + (prods.length ? '<div class="prod-grid">' + prods.map(productCardHTML).join('') + '</div>' : '') +
+      (sList.length ? '<div class="section-title" style="margin-top:26px">Услуги · ' + sList.length + '</div><div class="prod-grid">' + sList.map(serviceCardHTML).join('') + '</div>' : '');
+    if (!prods.length && !sList.length) return emptyBlock('Ничего не нашлось', 'Попробуйте другое слово или выберите категорию «Все».');
+    return html;
+  }
+  const cat = ui.exploreCat || 'Все';
+  const list = state.works.filter(w => (cat === 'Все' || w.category === cat) && match([w.title, w.desc, w.collection, w.category, userById(w.userId).name]));
+  if (!list.length) return emptyBlock('Ничего не нашлось', 'Попробуйте другое слово или выберите другую категорию.');
+  return '<div class="masonry">' + list.map(workCardHTML).join('') + '</div>';
+}
+function emptyBlock(title, text) {
+  return '<div class="empty"><strong>' + esc(title) + '</strong>' + esc(text) + '</div>';
+}
+
+function exploreView() {
+  const tabs = [['works', 'Работы'], ['authors', 'Авторы'], ['shop', 'Товары и услуги']];
+  const cats = ui.exploreTab === 'shop' ? SHOP_CATS : CATS;
+  const showChips = ui.exploreTab !== 'authors';
+  return '' +
+    '<div class="container">' +
+      '<div class="page-head"><div><h1>Обзор</h1><p class="sub">Найдите авторов, работы и вещи, которые хочется сохранить.</p></div></div>' +
+      '<div class="search-box">' + icon('search') + '<input id="explore-search" type="search" placeholder="Имя автора, работа, тег или товар" aria-label="Поиск по Bloom Studio" value="' + esc(ui.exploreQuery || '') + '" autocomplete="off"></div>' +
+      '<div class="explore-bar"><div class="seg" role="tablist" aria-label="Разделы обзора">' + tabs.map(([v, l]) => '<button class="seg-btn' + (ui.exploreTab === v ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (ui.exploreTab === v) + '" data-action="explore-tab" data-tab="' + v + '">' + l + '</button>').join('') + '</div></div>' +
+      (showChips ? '<div class="chips" id="explore-chips" style="margin-bottom:18px">' + cats.map(c => '<button class="chip' + (ui.exploreCat === c ? ' active' : '') + '" type="button" data-action="explore-cat" data-cat="' + esc(c) + '" aria-pressed="' + (ui.exploreCat === c) + '">' + esc(c) + '</button>').join('') + '</div>' : '') +
+      '<div id="explore-results">' + exploreResults() + '</div>' +
+    '</div>';
+}
+
+/* ---------- create ---------- */
+function thumbsHTML() {
+  if (!ui.pending.length) return '';
+  return '<div class="thumbs">' + ui.pending.map((src, i) =>
+    '<div class="thumb"><img src="' + src + '" alt="Фото ' + (i + 1) + '"><button type="button" data-action="remove-pending" data-i="' + i + '" aria-label="Убрать фото ' + (i + 1) + '">' + icon('close') + '</button></div>'
+  ).join('') + '</div>';
+}
+function uploadBox(kind, multiple, title, sub, id) {
+  return '<label class="upload" for="' + id + '">' + icon('image') + '<strong>' + esc(title) + '</strong><span>' + esc(sub) + '</span>' +
+    '<input id="' + id + '" type="file" accept="image/*" ' + (multiple ? 'multiple ' : '') + 'data-upload="' + kind + '" aria-label="' + esc(title) + '"></label>';
+}
+function createView() {
+  const tab = ui.createTab || 'post';
+  const d = formDrafts[tab] || {};
+  ui.pending = (d.images || []).slice();
+  const tabs = [['post', 'Публикация'], ['story', 'История'], ['product', 'Товар'], ['service', 'Услуга']];
+  const catOpts = ['Иллюстрация', 'Керамика', 'Фотография', 'Графика', 'Дизайн', 'Украшения', 'Handmade', 'Одежда', 'Живопись'];
+  const prodCats = ['Керамика', 'Украшения', 'Графика', 'Handmade', 'Одежда'];
+  const opt = (list, cur) => list.map(c => '<option' + (c === cur ? ' selected' : '') + '>' + c + '</option>').join('');
+  let form = '';
+  if (tab === 'post') {
+    form = '<form class="card form-card" data-form="post" novalidate>' +
+      '<div class="field"><span class="lbl">Фотографии</span>' + uploadBox('post', true, 'Добавьте фото работы', 'JPG, PNG или WebP · до 4 штук · можно перетащить файлы или вставить из буфера (Ctrl+V)', 'f-post-files') + '<div id="pending-thumbs">' + thumbsHTML() + '</div></div>' +
+      '<div class="field"><label for="f-post-text">Описание<span class="char-count" data-for="f-post-text" id="count-f-post-text"></span></label><textarea id="f-post-text" maxlength="1000" placeholder="Расскажите о работе: идея, материал, процесс…">' + esc(d.text || '') + '</textarea></div>' +
+      '<div class="form-row">' +
+        '<div class="field"><label for="f-post-cat">Категория</label><select id="f-post-cat">' + opt(catOpts, d.category || 'Иллюстрация') + '</select></div>' +
+        '<div class="field"><label for="f-post-tags">Теги</label><input id="f-post-tags" type="text" placeholder="керамика, глазурь, процесс" value="' + esc(d.tags || '') + '"><span class="hint">Через запятую</span></div>' +
+      '</div>' +
+      '<div class="field"><label for="f-post-vis">Кто увидит</label><select id="f-post-vis"><option value="all"' + (!d.visibility || d.visibility === 'all' ? ' selected' : '') + '>Все пользователи</option><option value="followers"' + (d.visibility === 'followers' ? ' selected' : '') + '>Подписчики</option><option value="private"' + (d.visibility === 'private' ? ' selected' : '') + '>Только я</option></select></div>' +
+      '<div class="form-actions"><button class="btn primary" type="submit">Опубликовать</button><button class="btn ghost" type="button" data-action="reset-form">Очистить</button>' + draftStatusHTML() + '</div>' +
+      '</form>';
+  } else if (tab === 'story') {
+    form = '<form class="card form-card" data-form="story" novalidate>' +
+      '<div class="field"><span class="lbl">Фото истории<span class="req" aria-hidden="true">*</span></span>' + uploadBox('story', false, 'Выберите одно фото', 'История показывается в ленте сверху и хранится 24 часа · можно перетащить файл', 'f-story-files') + '<div id="pending-thumbs">' + thumbsHTML() + '</div></div>' +
+      '<div class="field"><label for="f-story-cap">Подпись<span class="char-count" data-for="f-story-cap" id="count-f-story-cap"></span></label><input id="f-story-cap" type="text" placeholder="Коротко о кадре" maxlength="90" value="' + esc(d.caption || '') + '"></div>' +
+      '<div class="form-actions"><button class="btn primary" type="submit">Добавить историю</button><button class="btn ghost" type="button" data-action="reset-form">Очистить</button>' + draftStatusHTML() + '</div>' +
+      '</form>';
+  } else if (tab === 'product') {
+    form = '<form class="card form-card" data-form="product" novalidate>' +
+      '<div class="field"><span class="lbl">Фото товара<span class="req" aria-hidden="true">*</span></span>' + uploadBox('product', false, 'Добавьте фото товара', 'Одно фото · сжимается перед загрузкой · можно перетащить файл', 'f-product-files') + '<div id="pending-thumbs">' + thumbsHTML() + '</div></div>' +
+      '<div class="field"><label for="f-prod-title">Название<span class="req" aria-hidden="true">*</span></label><input id="f-prod-title" type="text" placeholder="Например, Ваза «Шамот»" maxlength="80" aria-required="true" value="' + esc(d.title || '') + '"></div>' +
+      '<div class="form-row">' +
+        '<div class="field"><label for="f-prod-price">Цена, ₽<span class="req" aria-hidden="true">*</span></label><input id="f-prod-price" type="number" min="1" step="1" inputmode="numeric" placeholder="4800" aria-required="true" value="' + esc(d.price || '') + '"></div>' +
+        '<div class="field"><label for="f-prod-cat">Категория</label><select id="f-prod-cat">' + opt(prodCats, d.category || 'Керамика') + '</select></div>' +
+      '</div>' +
+      '<div class="field"><label for="f-prod-desc">Описание<span class="char-count" data-for="f-prod-desc" id="count-f-prod-desc"></span></label><textarea id="f-prod-desc" maxlength="600" placeholder="Размер, материал, сроки изготовления…">' + esc(d.desc || '') + '</textarea></div>' +
+      '<div class="form-actions"><button class="btn primary" type="submit">Выставить в магазине</button><button class="btn ghost" type="button" data-action="reset-form">Очистить</button>' + draftStatusHTML() + '</div>' +
+      '</form>';
+  } else {
+    form = '<form class="card form-card" data-form="service" novalidate>' +
+      '<div class="field"><label for="f-serv-title">Название услуги<span class="req" aria-hidden="true">*</span></label><input id="f-serv-title" type="text" placeholder="Например, Иллюстрация на заказ" maxlength="80" aria-required="true" value="' + esc(d.title || '') + '"></div>' +
+      '<div class="field"><label for="f-serv-desc">Описание<span class="char-count" data-for="f-serv-desc" id="count-f-serv-desc"></span></label><textarea id="f-serv-desc" maxlength="600" placeholder="Что входит в работу, сколько правок, что нужно от заказчика…">' + esc(d.desc || '') + '</textarea></div>' +
+      '<div class="form-row">' +
+        '<div class="field"><label for="f-serv-from">Цена от, ₽<span class="req" aria-hidden="true">*</span></label><input id="f-serv-from" type="number" min="1" step="1" inputmode="numeric" placeholder="3000" aria-required="true" value="' + esc(d.priceFrom || '') + '"></div>' +
+        '<div class="field"><label for="f-serv-to">Цена до, ₽</label><input id="f-serv-to" type="number" min="1" step="1" inputmode="numeric" placeholder="12000" value="' + esc(d.priceTo || '') + '"></div>' +
+      '</div>' +
+      '<div class="field"><label for="f-serv-term">Сроки выполнения</label><input id="f-serv-term" type="text" placeholder="3–7 дней" maxlength="40" value="' + esc(d.term || '') + '"></div>' +
+      '<div class="field"><span class="lbl">Примеры работ</span>' + uploadBox('service', true, 'Добавьте примеры', 'До 3 изображений · можно перетащить файлы', 'f-service-files') + '<div id="pending-thumbs">' + thumbsHTML() + '</div></div>' +
+      '<div class="form-actions"><button class="btn primary" type="submit">Опубликовать услугу</button><button class="btn ghost" type="button" data-action="reset-form">Очистить</button>' + draftStatusHTML() + '</div>' +
+      '</form>';
+  }
+  return '' +
+    '<div class="container">' +
+      '<div class="page-head"><div><h1>Создать</h1><p class="sub">Публикация, история, товар или услуга — всё с одного экрана. Фото сжимаются перед загрузкой, чтобы экономить трафик.</p></div></div>' +
+      '<div class="seg" role="tablist" aria-label="Что создать" style="margin-bottom:18px">' + tabs.map(([v, l]) => '<button class="seg-btn' + (tab === v ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (tab === v) + '" data-action="create-tab" data-tab="' + v + '">' + l + '</button>').join('') + '</div>' +
+      form +
+      '<div class="note" style="max-width:760px;margin-top:16px">' + icon('cloud') + '<span>Загрузка работает с устройства, в том числе с планшета: можно выбрать файлы, перетащить их или вставить из буфера. Черновики сохраняются на этом устройстве автоматически; для публикации на сервер нужен интернет.</span></div>' +
+    '</div>';
+}
