@@ -243,6 +243,7 @@ const Backend = {
         if (event === 'PASSWORD_RECOVERY') { ui.recovering = true; ui.view = 'auth'; ui.authMode = 'recovery'; render(); return; }
         if (event === 'SIGNED_IN' && session && session.user && session.user.id !== state.currentUserId) {
           state.currentUserId = session.user.id;
+          this._lastSnap = null;
           this.afterLogin().then(() => {
             if (ui.recovering) { ui.view = 'auth'; ui.authMode = 'recovery'; render(); }
             else if (ui.view === 'auth') {
@@ -308,7 +309,7 @@ const Backend = {
   async loadSnapshot() {
     const c = this.client, me = state.currentUserId;
     if (!c || !me) return;
-    const q = {
+    const makeQueries = () => ({
       profiles: c.from('profiles').select('*').limit(1000),
       follows: c.from('follows').select('*').limit(5000),
       posts: c.from('posts').select('*').order('created_at', { ascending: false }).limit(300),
@@ -339,16 +340,45 @@ const Backend = {
       gift_wishes: c.from('gift_wishes').select('*').order('created_at', { ascending: false }).limit(300),
       gift_pledges: c.from('gift_pledges').select('*').limit(2000),
       theme_votes: c.from('theme_votes').select('*').limit(5000)
-    };
-    const keys = Object.keys(q);
-    const results = await Promise.all(keys.map(k => q[k]));
-    const snap = {}, errs = [];
-    keys.forEach((k, i) => {
-      const r = results[i];
-      if (r && r.error) errs.push(k + ': ' + r.error.message);
-      snap[k] = (r && r.data) || [];
     });
-    if (errs.length === keys.length) throw new Error(errs[0]);
+    const keys = Object.keys(makeQueries());
+    const snap = {}, errs = [];
+    const run = async function (list) {
+      if (!list.length) return [];
+      const q = makeQueries();
+      const results = await Promise.all(list.map(k => {
+        try { return Promise.resolve(q[k]).catch(err => ({ error: { message: (err && err.message) || String(err) } })); }
+        catch (err) { return Promise.resolve({ error: { message: (err && err.message) || String(err) } }); }
+      }));
+      const failed = [];
+      list.forEach(function (k, i) {
+        const r = results[i];
+        if (r && r.error) { failed.push(k); errs.push(k + ': ' + (r.error.message || String(r.error))); }
+        else snap[k] = (r && r.data) || [];
+      });
+      return failed;
+    };
+    let failed = await run(keys);
+    for (let attempt = 0; attempt < 2 && failed.length; attempt++) {
+      await new Promise(function (resolve) { setTimeout(resolve, 600 * (attempt + 1)); });
+      failed = await run(failed);
+    }
+    let missing = 0;
+    const critical = ['profiles', 'follows', 'conversations', 'messages'];
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (snap[k] !== undefined) continue;
+      if (this._lastSnap && this._lastSnap[k] !== undefined) {
+        snap[k] = this._lastSnap[k];
+      } else {
+        snap[k] = [];
+        if (critical.indexOf(k) !== -1) missing++;
+      }
+    }
+    if (missing > 0 || (Object.keys(snap).length === 0)) {
+      throw new Error('Не удалось загрузить основные данные' + (errs.length ? ': ' + errs[0] : '.'));
+    }
+    this._lastSnap = snap;
     this.lastError = errs.join('; ');
     applySnapshot(snap);
     this._liveReady = true;
@@ -503,6 +533,7 @@ async function authSignOut() {
     if (typeof pushRemoveFromServer === 'function') { try { await pushRemoveFromServer(); } catch (e) { /* ignore */ } }
     if (Backend.client) { try { await Backend.client.auth.signOut(); } catch (e) { /* ignore */ } }
     Backend.unsubscribe();
+    Backend._lastSnap = null;
     const keepSettings = state.settings;
     state = emptyState();
     state.settings = keepSettings;
@@ -532,7 +563,7 @@ async function authUpdatePassword(pass) {
 }
 function switchToDemo() {
   try { localStorage.setItem('bloom-mode', 'demo'); } catch (e) { /* ignore */ }
-  Backend.unsubscribe(); Backend.mode = 'demo'; Backend.client = null; Backend.remoteError = '';
+  Backend.unsubscribe(); Backend.mode = 'demo'; Backend.client = null; Backend.remoteError = ''; Backend._lastSnap = null;
   state = loadState();
   if (!state.currentUserId) { state.currentUserId = 'u_mira'; save(); }
   ui.modal = null; ui.param = null; ui.profileFor = null; ui.profileTab = null; ui.attach = null; ui.msgRef = null; ui.recovering = false;
