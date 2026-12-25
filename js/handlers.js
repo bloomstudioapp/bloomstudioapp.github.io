@@ -937,9 +937,21 @@ const ACTIONS = {
   },
 
   /* explore */
-  'explore-tab'(el) { ui.exploreTab = el.dataset.tab; ui.exploreCat = 'Все'; if (ui.exploreTab === 'ideas' && !ui.ideas) ui.ideas = generateIdeaSet(6); setHashSilently('#/explore/' + ui.exploreTab); render(); },
-  'ideas-generate'() { ui.ideas = generateIdeaSet(6); ui.ideasCat = 'Все'; render(); toast('ИИ придумал новые идеи.'); },
-  'ideas-cat'(el) { ui.ideasCat = el.dataset.cat || 'Все'; render(); },
+  'explore-tab'(el) { ui.exploreTab = el.dataset.tab; ui.exploreCat = 'Все'; if (ui.exploreTab === 'ideas' && !ui.ideas) ui.ideas = generateIdeaSet(6, ui.ideasQuery, ui.ideasCat && ui.ideasCat !== 'Все' ? ui.ideasCat : null); setHashSilently('#/explore/' + ui.exploreTab); render(); },
+  'ideas-generate'() {
+    const inp = document.getElementById('ideas-prompt');
+    ui.ideasQuery = ((inp && inp.value) || ui.ideasQuery || '').trim().slice(0, 80);
+    if (ui.ideasQuery) ui.ideasCat = 'Все';
+    ui.ideas = generateIdeaSet(6, ui.ideasQuery, ui.ideasCat && ui.ideasCat !== 'Все' ? ui.ideasCat : null);
+    render(); toast(ui.ideasQuery ? 'Идеи по запросу готовы.' : 'ИИ придумал новые идеи.');
+  },
+  'ideas-cat'(el) {
+    const cat = el.dataset.cat || 'Все';
+    ui.ideasCat = cat;
+    if (cat === 'Все') ui.ideas = generateIdeaSet(6, ui.ideasQuery);
+    else ui.ideas = generateIdeaSet(6, cat === 'Елочные игрушки' ? 'елочные игрушки' : ui.ideasQuery, cat);
+    render();
+  },
   'idea-copy'(el) {
     const idea = (ui.ideas || []).find(x => x.id === el.dataset.id); if (!idea) return;
     const text = idea.title + ' — ' + idea.text;
