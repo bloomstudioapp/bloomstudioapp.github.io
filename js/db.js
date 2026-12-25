@@ -278,6 +278,7 @@ const Backend = {
       this.remoteError = 'Нет связи с сервером. Данные обновятся позже.';
     }
     this.subscribe();
+    if (typeof syncPushAfterLogin === 'function') { try { syncPushAfterLogin(); } catch (e) { /* ignore */ } }
   },
 
   async loadSnapshot() {
@@ -473,6 +474,7 @@ async function authSignUp(email, pass, name, handle) {
 }
 async function authSignOut() {
   if (Backend.mode === 'supabase') {
+    if (typeof pushRemoveFromServer === 'function') { try { await pushRemoveFromServer(); } catch (e) { /* ignore */ } }
     if (Backend.client) { try { await Backend.client.auth.signOut(); } catch (e) { /* ignore */ } }
     Backend.unsubscribe();
     const keepSettings = state.settings;
