@@ -434,8 +434,13 @@ function videoNoteModalHTML() {
     '<div class="modal-body vnote-body">' +
       '<div class="vnote-stage" id="vnote-stage">' +
         '<video id="vnote-video" class="vnote-preview vnote-source" autoplay playsinline muted></video>' +
-        '<canvas id="vnote-canvas" class="vnote-preview" width="360" height="360"></canvas>' +
+        '<canvas id="vnote-canvas" class="vnote-preview" width="640" height="640"></canvas>' +
         '<div id="vnote-status" class="vnote-status" hidden><span class="vnote-dot"></span><span id="vnote-time">0:00</span></div>' +
+      '</div>' +
+      '<div class="vnote-preview-controls" id="vnote-preview-controls" hidden>' +
+        '<button class="icon-btn plain vnote-preview-play" type="button" id="vnote-preview-play" data-action="vnote-preview-play" aria-label="Воспроизвести запись">' + icon('play') + '</button>' +
+        '<input type="range" id="vnote-seek" class="vnote-seek" min="0" max="1000" value="0" aria-label="Позиция просмотра">' +
+        '<span class="vnote-preview-time" id="vnote-preview-time">0:00 / 0:00</span>' +
       '</div>' +
       '<div class="vnote-options" id="vnote-options">' +
         '<div class="vnote-row"><span>Маска</span>' + VNOTE_MASKS.map(md => '<button type="button" class="vnote-chip' + (vn.mask === md.id ? ' active' : '') + '" data-action="vnote-mask" data-mask="' + md.id + '">' + esc(md.label) + '</button>').join('') + '</div>' +
@@ -443,6 +448,8 @@ function videoNoteModalHTML() {
       '</div>' +
       '<div class="vnote-controls" id="vnote-controls">' +
         '<button class="btn ghost sm" type="button" id="vnote-torch" data-action="vnote-torch">' + icon('flash') + 'Вспышка</button>' +
+        '<button class="btn ghost sm" type="button" id="vnote-mirror" data-action="vnote-mirror">' + icon('refresh') + 'Зеркало</button>' +
+        '<button class="btn ghost sm" type="button" id="vnote-flip" data-action="vnote-flip">' + icon('camera') + 'Камера</button>' +
         '<button class="btn ghost sm" type="button" id="vnote-pause" data-action="vnote-pause" hidden>' + icon('pause') + 'Пауза</button>' +
         '<button class="btn primary vnote-stop-btn" type="button" id="vnote-stop" data-action="vnote-stop" hidden>' + icon('square') + 'Стоп</button>' +
       '</div>' +
@@ -452,6 +459,24 @@ function videoNoteModalHTML() {
       '</div>' +
       '<p class="hint" id="vnote-hint">Открываем камеру и начинаем запись…</p>' +
     '</div>';
+}
+
+function circleViewModalHTML(m) {
+  const threadId = m && m.threadId, msgId = m && m.msgId;
+  const t = state.threads.find(x => x.id === threadId);
+  const msg = t && t.messages.find(x => x.id === msgId);
+  if (!t || !msg || !msg.video) return '<div class="circle-viewer"><div class="circle-viewer-empty">Видеосообщение недоступно</div><button class="cv-close" type="button" data-action="close-modal" aria-label="Закрыть">' + icon('close') + '</button></div>';
+  const dur = msg.videoDur || 0;
+  return '<div class="circle-viewer" role="dialog" aria-modal="true" aria-label="Видеосообщение">' +
+    '<div class="circle-viewer-stage"><video id="circle-view-video" src="' + esc(msg.video) + '" playsinline preload="auto"></video></div>' +
+    '<div class="circle-viewer-controls">' +
+      '<button class="cv-btn" type="button" id="circle-view-play" data-action="circle-view-play" aria-label="Воспроизвести/пауза">' + icon('pause') + '</button>' +
+      '<input type="range" id="circle-view-seek" class="vnote-seek" min="0" max="1000" value="0" aria-label="Позиция воспроизведения">' +
+      '<span class="vnote-preview-time" id="circle-view-time">0:00 / ' + fmtDur(dur) + '</span>' +
+      '<button class="cv-btn cv-speed" type="button" id="circle-view-speed" data-action="circle-speed" aria-label="Скорость воспроизведения">' + fmtSpeed(getMediaSpeed('bloom-circle-speed', 1)) + '</button>' +
+    '</div>' +
+    '<button class="cv-close" type="button" data-action="close-modal" aria-label="Закрыть просмотр">' + icon('close') + '</button>' +
+  '</div>';
 }
 
 function followsModalHTML(m) {
