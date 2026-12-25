@@ -1,6 +1,6 @@
 /* Bloom Studio вЂ” service worker: РѕС„Р»Р°Р№РЅ-РѕР±РѕР»РѕС‡РєР° СЃР°Р№С‚Р°.
    РљСЌС€РёСЂСѓРµС‚ С‚РѕР»СЊРєРѕ С„Р°Р№Р»С‹ СЃРІРѕРµРіРѕ origin; Р·Р°РїСЂРѕСЃС‹ Рє Supabase РёРґСѓС‚ С‚РѕР»СЊРєРѕ С‡РµСЂРµР· СЃРµС‚СЊ. */
-const CACHE = 'bloom-studio-shell-v16';
+const CACHE = 'bloom-studio-shell-v17';
 const SHELL = [
   './',
   './index.html',
