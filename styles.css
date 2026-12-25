@@ -1039,3 +1039,35 @@ textarea.auto{overflow:hidden;resize:none}
 
 /* пожелания подарков */
 .pledge-list{display:flex;flex-wrap:wrap;gap:4px}
+
+/* ===== Новогоднее оформление ===== */
+.ny-garland{position:relative;height:24px;display:flex;justify-content:space-between;align-items:flex-start;padding:0 8px;margin:-10px -6px 2px;pointer-events:none;z-index:4}
+.ny-garland::before{content:"";position:absolute;left:-4px;right:-4px;top:2px;height:14px;border-bottom:2px solid color-mix(in srgb,var(--accent) 45%, var(--border));border-radius:0 0 50% 50% / 0 0 100% 100%;opacity:.75}
+.ny-garland i{position:relative;display:block;width:9px;height:13px;margin-top:6px;border-radius:50% 50% 45% 45%;background:#ffd166;box-shadow:0 0 10px 2px rgba(255,209,102,.8);animation:nyTwinkle 1.6s ease-in-out infinite;animation-delay:calc(var(--i) * -.16s);transform-origin:top center}
+.ny-garland i:nth-child(4n+2){background:#ff6b8b;box-shadow:0 0 10px 2px rgba(255,107,139,.85)}
+.ny-garland i:nth-child(4n+3){background:#5bd6a2;box-shadow:0 0 10px 2px rgba(91,214,162,.8)}
+.ny-garland i:nth-child(4n+4){background:#6fb7ff;box-shadow:0 0 10px 2px rgba(111,183,255,.85)}
+.ny-garland i:nth-child(2n){margin-top:9px}
+@keyframes nyTwinkle{0%,100%{opacity:.55;transform:scale(.88) rotate(-3deg)}50%{opacity:1;transform:scale(1.15) rotate(3deg)}}
+.topbar .ny-garland{position:absolute;left:0;right:0;top:0;height:14px;margin:0;padding:0 6px}
+.topbar .ny-garland::before{display:none}
+.topbar .ny-garland i{width:6px;height:9px;margin-top:1px}
+.ny-snowfield{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:5}
+.ny-snowfield i{position:absolute;top:-12px;border-radius:50%;background:#bcd4ff;opacity:.7;animation-name:nyFall;animation-timing-function:linear;animation-iteration-count:infinite}
+@keyframes nyFall{0%{transform:translateY(-10vh) translateX(0);opacity:0}10%{opacity:.85}100%{transform:translateY(110vh) translateX(28px);opacity:0}}
+.ny-banner{display:flex;align-items:center;gap:12px;margin-bottom:14px;padding:14px 16px;border-radius:16px;border:1px solid transparent;background:linear-gradient(110deg,var(--accent-soft),color-mix(in srgb,#ffd166 16%, var(--surface)) 60%,var(--surface));box-shadow:var(--shadow)}
+.ny-banner .ny-star{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;background:linear-gradient(135deg,#ff6b8b,#ffd166);color:#fff;animation:nyTwinkle 2.4s ease-in-out infinite}
+.ny-banner .ny-star .ic{width:20px;height:20px}
+.ny-banner strong{display:block;font-size:15px;letter-spacing:-.01em}
+.ny-banner span{font-size:12.5px;color:var(--muted);line-height:1.4}
+.ny-mode .logo-mark{background:linear-gradient(135deg,#e0557f,#ff9f43)}
+@media (prefers-reduced-motion:reduce){.ny-garland i,.ny-snowfield i,.ny-banner .ny-star{animation:none}.ny-snowfield{display:none}}
+
+/* ===== Фото в сообщениях ===== */
+.msg button.photo-msg{border:0;font:inherit;padding:4px;cursor:zoom-in;background:var(--surface-2);position:relative;display:block;text-align:left}
+.msg.own button.photo-msg{background:var(--accent)}
+.msg .bubble.media.photo-msg img{display:block}
+.photo-hint{position:absolute;right:10px;bottom:10px;width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;display:grid;place-items:center;pointer-events:none;opacity:.85}
+.photo-hint .ic{width:15px;height:15px}
+.photo-view{display:flex;justify-content:center;align-items:center;background:#111;border-radius:12px;overflow:hidden;margin-bottom:12px;min-height:120px}
+.photo-view img{display:block;max-width:100%;max-height:64vh;object-fit:contain}
