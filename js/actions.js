@@ -234,6 +234,7 @@ function renderModal() {
   else if (m.type === 'chat-theme') html = chatThemeModalHTML(m);
   else if (m.type === 'video-note') html = videoNoteModalHTML(m);
   else if (m.type === 'circle-view') html = circleViewModalHTML(m);
+  else if (m.type === 'status') html = statusModalHTML();
   else if (m.type === 'palette') html = paletteModalHTML();
   else if (m.type === 'edit-product') html = editProductModalHTML(m.id);
   else if (m.type === 'edit-service') html = editServiceModalHTML(m.id);
