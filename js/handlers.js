@@ -134,6 +134,7 @@ function toggleVoicePlayback(el) {
   const m = thread.messages.find(x => x.id === el.dataset.id); if (!m || !m.audio) return;
   if (_voiceAudio && _voiceAudioId === m.id) {
     if (_voiceAudio.paused) {
+      applyMediaRate(_voiceAudio, getMediaSpeed('bloom-voice-speed', 1));
       _voiceAudio.play().then(function () {
         el.classList.add('playing');
         const ic = el.querySelector('.vp-ic'); if (ic) ic.innerHTML = icon('pause');
@@ -151,6 +152,7 @@ function toggleVoicePlayback(el) {
     const b = v.closest ? v.closest('.circle-msg') : null; if (b) b.classList.remove('playing');
   });
   const a = new Audio(m.audio);
+  applyMediaRate(a, getMediaSpeed('bloom-voice-speed', 1));
   _voiceAudio = a; _voiceAudioId = m.id; _voiceAudioDur = m.audioDur || 0;
   const btn = el;
   const bars = btn.querySelectorAll('.vp-bars i');
@@ -182,6 +184,7 @@ function circleVideoToggle(el) {
   });
   if (_voiceRec) stopVoiceRec(true);
   try { vid.muted = false; } catch (e) { /* ignore */ }
+  applyMediaRate(vid, getMediaSpeed('bloom-circle-speed', 1));
   vid.onended = function () { btn.classList.remove('playing'); };
   const p = vid.play();
   btn.classList.add('playing');
@@ -391,8 +394,13 @@ function videoNoteSyncUI() {
   hide('vnote-send', vn.state !== 'preview');
   hide('vnote-options', vn.state === 'preview');
   hide('vnote-controls', vn.state === 'preview');
+  hide('vnote-preview-controls', vn.state !== 'preview');
   const torchBtn = document.getElementById('vnote-torch');
   if (torchBtn) { torchBtn.classList.toggle('active', !!vn.torch); torchBtn.disabled = vn.state === 'finishing' || vn.state === 'starting'; }
+  const flipBtn = document.getElementById('vnote-flip');
+  if (flipBtn) flipBtn.disabled = vn.state === 'finishing' || vn.state === 'starting';
+  const mirrorBtn = document.getElementById('vnote-mirror');
+  if (mirrorBtn) { mirrorBtn.classList.toggle('active', !!vn.mirror); mirrorBtn.disabled = vn.state === 'finishing' || vn.state === 'starting'; mirrorBtn.innerHTML = icon('refresh') + (vn.mirror ? 'Зеркало' : 'Без зеркала'); }
   const hint = document.getElementById('vnote-hint');
   let htext = '';
   if (vn.state === 'starting') htext = 'Открываем камеру…';
@@ -406,25 +414,30 @@ function videoNoteSyncUI() {
   document.querySelectorAll('#vnote-options [data-action="vnote-filter"]').forEach(function (b) { b.classList.toggle('active', b.dataset.filter === vn.filter); });
 }
 function createVnoteState(tid) {
-  return { threadId: tid, state: 'starting', mask: 'none', filter: 'none', torch: false, facing: 'user', chunks: [], elapsedBefore: 0, startedAt: 0, dur: 0, durSec: 0, maxDur: 60, stream: null, recStream: null, canvasStream: null, recorder: null, timer: null, raf: 0, lastFrame: 0, fxStart: 0, canvas: null, ctx: null, blobUrl: '', dataUrl: '', mime: '', blob: null };
+  return { threadId: tid, state: 'starting', mask: 'none', filter: 'none', torch: false, facing: 'user', mirror: true, chunks: [], elapsedBefore: 0, startedAt: 0, dur: 0, durSec: 0, maxDur: 60, stream: null, recStream: null, canvasStream: null, recorder: null, timer: null, raf: 0, lastFrame: 0, fxStart: 0, canvas: null, ctx: null, blobUrl: '', dataUrl: '', mime: '', blob: null };
 }
 function vnoteFrame(vn, ts) {
   if (_vnote !== vn) return;
   const now = (typeof ts === 'number') ? ts : vnNow();
-  if (now - vn.lastFrame >= 34) {
+  if (now - vn.lastFrame >= 30) {
     vn.lastFrame = now;
     const videoEl = document.getElementById('vnote-video');
     const ctx = vn.ctx;
+    const SZ = 640;
     if (ctx && videoEl && videoEl.readyState >= 2) {
       try {
-        const vw = videoEl.videoWidth || 480, vh = videoEl.videoHeight || 480;
+        const vw = videoEl.videoWidth || 720, vh = videoEl.videoHeight || 720;
         const side = Math.min(vw, vh), sx = (vw - side) / 2, sy = (vh - side) / 2;
-        ctx.clearRect(0, 0, 360, 360);
+        ctx.clearRect(0, 0, SZ, SZ);
         ctx.save();
         try { ctx.filter = vnoteFilterDef(vn.filter).css; } catch (e) { /* ignore */ }
-        ctx.drawImage(videoEl, sx, sy, side, side, 0, 0, 360, 360);
+        if (vn.mirror) { ctx.translate(SZ, 0); ctx.scale(-1, 1); }
+        ctx.drawImage(videoEl, sx, sy, side, side, 0, 0, SZ, SZ);
         ctx.restore();
+        ctx.save();
+        ctx.scale(SZ / 360, SZ / 360);
         drawVnoteMask(ctx, vn.mask, (now - vn.fxStart) / 1000);
+        ctx.restore();
       } catch (e) { /* ignore frame error */ }
     }
   }
@@ -448,7 +461,7 @@ async function initVideoNoteCamera() {
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: vn.facing, width: { ideal: 640 }, height: { ideal: 640 } },
+      video: { facingMode: { ideal: vn.facing }, width: { ideal: 1280 }, height: { ideal: 1280 } },
       audio: true
     });
   } catch (e) {
@@ -465,12 +478,13 @@ async function initVideoNoteCamera() {
   let canCanvas = false;
   if (c) {
     try {
+      c.width = 640; c.height = 640;
       const ctx = c.getContext('2d');
       if (ctx && typeof c.captureStream === 'function') { vn.canvas = c; vn.ctx = ctx; canCanvas = true; }
     } catch (e) { canCanvas = false; }
   }
   if (v) {
-    try { v.srcObject = stream; v.muted = true; v.controls = false; v.playsInline = true; v.style.display = canCanvas ? 'none' : 'block'; } catch (e) { /* ignore */ }
+    try { v.srcObject = stream; v.muted = true; v.controls = false; v.playsInline = true; v.style.display = canCanvas ? 'none' : 'block'; v.style.transform = vn.mirror ? 'scaleX(-1)' : 'none'; } catch (e) { /* ignore */ }
     try { await v.play(); } catch (e) { /* ignore */ }
   }
   if (c) c.style.display = canCanvas ? 'block' : 'none';
@@ -504,7 +518,7 @@ function startVideoNoteRecording() {
   let recStream = vn.stream, canvasStream = null;
   if (vn.canvas && typeof vn.canvas.captureStream === 'function') {
     try {
-      canvasStream = vn.canvas.captureStream(24);
+      canvasStream = vn.canvas.captureStream(30);
       const mixed = new MediaStream();
       canvasStream.getVideoTracks().forEach(t => mixed.addTrack(t));
       audioTracks.forEach(t => mixed.addTrack(t));
@@ -515,7 +529,7 @@ function startVideoNoteRecording() {
   let mr = null;
   try {
     const mime = pickVideoMime();
-    const opts = { videoBitsPerSecond: 450000, audioBitsPerSecond: 64000 };
+    const opts = { videoBitsPerSecond: 1500000, audioBitsPerSecond: 128000 };
     if (mime) opts.mimeType = mime;
     mr = new MediaRecorder(recStream, opts);
   } catch (e) {
@@ -552,7 +566,8 @@ function finishVideoNoteRecording(vn, mr) {
   const canvasEl = document.getElementById('vnote-canvas'); if (canvasEl) canvasEl.style.display = 'none';
   const videoEl = document.getElementById('vnote-video');
   if (videoEl) {
-    try { videoEl.style.display = 'block'; videoEl.srcObject = null; videoEl.muted = false; videoEl.controls = true; videoEl.loop = true; videoEl.src = vn.blobUrl; } catch (e) { /* ignore */ }
+    try { videoEl.style.display = 'block'; videoEl.srcObject = null; videoEl.muted = false; videoEl.controls = false; videoEl.loop = false; videoEl.style.transform = 'none'; videoEl.src = vn.blobUrl; } catch (e) { /* ignore */ }
+    bindVnotePreview(vn, videoEl);
     try { const p = videoEl.play(); if (p && p.catch) p.catch(function () { /* ignore */ }); } catch (e) { /* ignore */ }
   }
   vn.state = 'finishing'; videoNoteSyncUI();
@@ -594,6 +609,85 @@ async function toggleVnoteTorch() {
   catch (e) { toast('Не удалось переключить вспышку: ' + ((e && e.message) || e)); }
 }
 function retakeVideoNote() { openVideoNote(); }
+function bindVnotePreview(vn, videoEl) {
+  const seek = document.getElementById('vnote-seek');
+  const timeEl = document.getElementById('vnote-preview-time');
+  const playBtn = document.getElementById('vnote-preview-play');
+  const update = function () {
+    const d = (videoEl.duration && isFinite(videoEl.duration) && videoEl.duration > 0) ? videoEl.duration : (vn.durSec || 1);
+    const cur = videoEl.currentTime || 0;
+    if (seek && document.activeElement !== seek) seek.value = String(Math.round((cur / d) * 1000));
+    if (timeEl) timeEl.textContent = fmtDur(Math.floor(cur)) + ' / ' + fmtDur(Math.max(1, Math.round(d)));
+    if (playBtn) playBtn.innerHTML = icon(videoEl.paused ? 'play' : 'pause');
+  };
+  videoEl.onplay = update; videoEl.onpause = update;
+  videoEl.onended = function () { try { videoEl.pause(); videoEl.currentTime = 0; } catch (e) { /* ignore */ } update(); };
+  videoEl.ontimeupdate = update; videoEl.onloadedmetadata = update;
+  if (seek && !seek._vnoteBound) {
+    seek._vnoteBound = true;
+    seek.addEventListener('input', function () {
+      const v = document.getElementById('vnote-video');
+      if (v && v.duration && isFinite(v.duration)) v.currentTime = (Number(seek.value) / 1000) * v.duration;
+    });
+  }
+  update();
+}
+function switchVnoteCamera() {
+  const vn = _vnote; if (!vn) return;
+  const tid = vn.threadId, mask = vn.mask, filter = vn.filter;
+  const nextFacing = vn.facing === 'user' ? 'environment' : 'user';
+  closeVideoNote();
+  ui.modal = { type: 'video-note', threadId: tid };
+  const nv = createVnoteState(tid);
+  nv.facing = nextFacing; nv.mirror = nextFacing === 'user'; nv.mask = mask; nv.filter = filter;
+  _vnote = nv;
+  renderModal();
+  initVideoNoteCamera();
+  toast(nextFacing === 'environment' ? 'Включена задняя камера.' : 'Включена фронтальная камера.');
+}
+function openCircleViewer(threadId, msgId) {
+  const t = state.threads.find(x => x.id === threadId);
+  const m = t && t.messages.find(x => x.id === msgId);
+  if (!m || !m.video) return;
+  stopVoicePlayback();
+  closeVideoNote();
+  ui.modal = { type: 'circle-view', threadId: threadId, msgId: msgId };
+  renderModal();
+  bindCircleViewer();
+}
+function closeCircleViewer() {
+  const v = document.getElementById('circle-view-video');
+  if (v) { try { v.pause(); } catch (e) { /* ignore */ } }
+}
+function bindCircleViewer() {
+  const v = document.getElementById('circle-view-video'); if (!v) return;
+  const seek = document.getElementById('circle-view-seek');
+  const timeEl = document.getElementById('circle-view-time');
+  const playBtn = document.getElementById('circle-view-play');
+  const spBtn = document.getElementById('circle-view-speed');
+  const update = function () {
+    const d = (v.duration && isFinite(v.duration) && v.duration > 0) ? v.duration : 1;
+    const cur = v.currentTime || 0;
+    if (seek && document.activeElement !== seek) seek.value = String(Math.round((cur / d) * 1000));
+    if (timeEl) timeEl.textContent = fmtDur(Math.floor(cur)) + ' / ' + fmtDur(Math.max(1, Math.round(d)));
+    if (playBtn) playBtn.innerHTML = icon(v.paused ? 'play' : 'pause');
+  };
+  v.onplay = update; v.onpause = update; v.ontimeupdate = update; v.onloadedmetadata = update;
+  v.onended = function () { try { v.pause(); v.currentTime = 0; } catch (e) { /* ignore */ } update(); };
+  v.addEventListener('click', function () { if (v.paused) v.play().catch(function () { /* ignore */ }); else v.pause(); });
+  if (seek && !seek._circleBound) {
+    seek._circleBound = true;
+    seek.addEventListener('input', function () {
+      const vv = document.getElementById('circle-view-video');
+      if (vv && vv.duration && isFinite(vv.duration)) vv.currentTime = (Number(seek.value) / 1000) * vv.duration;
+    });
+  }
+  if (spBtn) spBtn.textContent = fmtSpeed(getMediaSpeed('bloom-circle-speed', 1));
+  applyMediaRate(v, getMediaSpeed('bloom-circle-speed', 1));
+  const p = v.play(); if (p && p.catch) p.catch(function () { toast('Не удалось воспроизвести видеосообщение.'); });
+  update();
+}
+
 function syncStoryTimer() {
   clearStoryTimer();
   if (!ui.modal || ui.modal.type !== 'story') return;
@@ -820,7 +914,24 @@ const ACTIONS = {
   },
 
   /* explore */
-  'explore-tab'(el) { ui.exploreTab = el.dataset.tab; ui.exploreCat = 'Все'; setHashSilently('#/explore/' + ui.exploreTab); render(); },
+  'explore-tab'(el) { ui.exploreTab = el.dataset.tab; ui.exploreCat = 'Все'; if (ui.exploreTab === 'ideas' && !ui.ideas) ui.ideas = generateIdeaSet(6); setHashSilently('#/explore/' + ui.exploreTab); render(); },
+  'ideas-generate'() { ui.ideas = generateIdeaSet(6); ui.ideasCat = 'Все'; render(); toast('ИИ придумал новые идеи.'); },
+  'ideas-cat'(el) { ui.ideasCat = el.dataset.cat || 'Все'; render(); },
+  'idea-copy'(el) {
+    const idea = (ui.ideas || []).find(x => x.id === el.dataset.id); if (!idea) return;
+    const text = idea.title + ' — ' + idea.text;
+    const ok = () => toast('Идея скопирована.');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, () => toast(text.slice(0, 90)));
+    else toast(text.slice(0, 90));
+  },
+  'idea-to-create'(el) {
+    const idea = (ui.ideas || []).find(x => x.id === el.dataset.id); if (!idea) return;
+    formDrafts.post = formDrafts.post || defaultFormDrafts().post;
+    formDrafts.post.text = idea.title + '\n' + idea.text;
+    if (typeof persistFormDrafts === 'function') persistFormDrafts();
+    ui.createTab = 'post'; ui.pending = []; ui.modal = null; renderModal(); go('create');
+    toast('Идея перенесена в описание публикации.');
+  },
   'explore-cat'(el) { ui.exploreCat = el.dataset.cat; render(); },
   'open-work'(el) { ui.modal = { type: 'work', id: el.dataset.id, label: 'Работа' }; renderModal(); },
   'open-product'(el) { ui.modal = { type: 'product', id: el.dataset.id, label: 'Товар' }; renderModal(); },
@@ -967,9 +1078,39 @@ const ACTIONS = {
   'msg-rec-stop'() { stopVoiceRec(false, true); },
   'msg-rec-cancel'() { stopVoiceRec(true); },
   'voice-toggle'(el) { toggleVoicePlayback(el); },
-  'circle-toggle'(el) { circleVideoToggle(el); },
+  'voice-speed'() {
+    const sp = nextMediaSpeed('bloom-voice-speed');
+    if (_voiceAudio) applyMediaRate(_voiceAudio, sp);
+    document.querySelectorAll('.voice-speed').forEach(function (b) { b.textContent = fmtSpeed(sp); b.setAttribute('aria-label', 'Скорость голосовых: ' + fmtSpeed(sp)); });
+    toast('Скорость голосовых: ' + fmtSpeed(sp));
+  },
+  'circle-speed'() {
+    const sp = nextMediaSpeed('bloom-circle-speed');
+    document.querySelectorAll('.circle-msg video').forEach(function (v) { applyMediaRate(v, sp); });
+    const cv = document.getElementById('circle-view-video'); if (cv) applyMediaRate(cv, sp);
+    document.querySelectorAll('.circle-speed').forEach(function (b) { b.textContent = fmtSpeed(sp); b.setAttribute('aria-label', 'Скорость кружков: ' + fmtSpeed(sp)); });
+    const cs = document.getElementById('circle-view-speed'); if (cs) cs.textContent = fmtSpeed(sp);
+    toast('Скорость кружков: ' + fmtSpeed(sp));
+  },
+  'circle-toggle'(el) { openCircleViewer(el.dataset.thread, el.dataset.id); },
+  'circle-view-play'() {
+    const v = document.getElementById('circle-view-video'); if (!v) return;
+    if (v.paused) v.play().catch(function () { /* ignore */ }); else v.pause();
+  },
   'open-video-note'() { openVideoNote(); },
   'vnote-torch'() { return toggleVnoteTorch(); },
+  'vnote-mirror'() {
+    if (!_vnote) return;
+    _vnote.mirror = !_vnote.mirror;
+    const v = document.getElementById('vnote-video');
+    if (v) v.style.transform = _vnote.mirror ? 'scaleX(-1)' : 'none';
+    videoNoteSyncUI();
+  },
+  'vnote-flip'() { switchVnoteCamera(); },
+  'vnote-preview-play'() {
+    const v = document.getElementById('vnote-video'); if (!v) return;
+    if (v.paused) v.play().catch(function () { /* ignore */ }); else v.pause();
+  },
   'vnote-start'() { startVideoNoteRecording(); },
   'vnote-pause'() { pauseVideoNoteRecording(); },
   'vnote-stop'() { stopVideoNoteRecording(); },
@@ -1806,6 +1947,7 @@ document.addEventListener('touchend', function (e) {
 
 window.addEventListener('hashchange', function () {
   if (typeof closeVideoNote === 'function') closeVideoNote();
+  if (typeof closeCircleViewer === 'function') closeCircleViewer();
   if (typeof stopVoicePlayback === 'function') stopVoicePlayback();
   ui.modal = null; ui.reviewOrder = null; ui.ratingSel = 0; ui.typing = null; ui._lastFocus = null;
   applyRoute(); render({ top: true });
