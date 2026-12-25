@@ -1148,6 +1148,50 @@ textarea.auto{overflow:hidden;resize:none}
 .wall-item[data-wall="night"] span{background:rgba(0,0,0,.55);color:#fff}
 @media (prefers-reduced-motion:reduce){.rec-dot,.rec-wave i,.vnote-status .vnote-dot{animation:none}}
 
+/* ===== Панель чата в стиле Telegram ===== */
+.chat-head{gap:6px;padding:10px 10px;flex-wrap:nowrap}
+.chat-head .who{min-width:0;flex:1}
+.chat-head .who strong{font-size:15px;font-weight:700;letter-spacing:-.01em}
+.chat-head .icon-btn{flex:none}
+.chat-menu{position:relative;flex:none}
+.chat-menu summary{list-style:none;cursor:pointer}
+.chat-menu summary::-webkit-details-marker{display:none}
+.chat-menu-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:20;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:8px;display:flex;flex-direction:column;gap:4px;min-width:215px}
+.composer-bar{align-items:flex-end;gap:6px;padding:8px 10px;border-top:1px solid var(--border);background:var(--surface);flex-wrap:nowrap}
+.composer-bar .composer-field{flex:1;min-width:0;display:flex;align-items:flex-end;gap:3px;background:var(--surface-2);border:1px solid var(--border);border-radius:22px;padding:4px 4px 4px 14px;transition:border-color .15s,box-shadow .15s,background-color .15s}
+.composer-bar .composer-field:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);background:var(--surface)}
+.composer-bar .composer-field textarea{flex:1;min-width:0;resize:none;min-height:36px;max-height:110px;padding:8px 0;border:0;background:transparent;font-size:14px;line-height:1.4;outline:none;box-shadow:none;border-radius:0}
+.composer-bar .composer-field textarea:focus{border:0;background:transparent;box-shadow:none}
+.composer-bar .composer-field .emoji-btn{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;color:var(--muted)}
+.composer-bar .composer-field .emoji-btn:hover{background:var(--surface-3);color:var(--text)}
+.composer-bar .composer-field .emoji-btn.active{color:var(--accent);background:var(--accent-soft)}
+.composer-bar .attach-btn,.composer-bar .video-note-btn,.composer-bar .mic-btn{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--muted);background:transparent}
+.composer-bar .attach-btn:hover,.composer-bar .video-note-btn:hover,.composer-bar .mic-btn:hover{background:var(--surface-2);color:var(--text)}
+.composer-bar .mic-btn.rec{color:#e0485a;background:rgba(224,85,127,.12)}
+.composer-bar .send{width:42px;height:42px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;flex:none}
+@media (max-width:420px){
+  .composer-bar{gap:3px;padding:7px 6px}
+  .composer-bar .attach-btn,.composer-bar .video-note-btn,.composer-bar .mic-btn{width:34px;height:34px}
+  .composer-bar .send{width:38px;height:38px}
+  .composer-bar .composer-field{padding-left:11px}
+  .composer-bar .composer-field .emoji-btn{width:31px;height:31px}
+  .composer-bar .composer-field textarea{min-height:34px;padding:7px 0}
+}
+
+/* ===== Кружок: canvas-предпросмотр и анимационные маски ===== */
+.vnote-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:50%;background:#111}
+.vnote-stage video{z-index:0}
+.vnote-stage canvas{z-index:1}
+.vnote-status{z-index:3}
+.vnote-stage.recording canvas{box-shadow:none}
+.vnote-options[hidden],.vnote-controls[hidden],.vnote-send[hidden],.vnote-status[hidden],.vnote-controls [hidden],.vnote-options .vnote-row[hidden]{display:none!important}
+.vnote-chip{font-size:12px;white-space:nowrap}
+.vnote-row>span{width:52px}
+.vnote-options{gap:6px}
+.vnote-chip.active{font-weight:650}
+.vnote-source{display:none}
+.vnote-stage.recording{border-radius:50%}
+
 /* ===== Полноэкранная переписка ===== */
 body.chat-fullscreen{overflow:hidden}
 .msg-layout.has-thread{
