@@ -147,7 +147,7 @@ async function flushQueue() {
       const m = t && t.messages.find(mm => mm.id === item.msgId);
       if (!m || m.status !== 'queue') continue;
       try {
-        await Backend.sendMessageRemote(item.threadId, { text: m.text || '', image: m.image || null, voice: m.audio ? { data: m.audio, dur: m.audioDur || 0 } : null, ref: m.ref || null });
+        await Backend.sendMessageRemote(item.threadId, { text: m.text || '', image: m.image || null, voice: m.audio ? { data: m.audio, dur: m.audioDur || 0 } : null, video: m.video ? { data: m.video, dur: m.videoDur || 1 } : null, ref: m.ref || null });
         m.status = 'sent'; n++;
       } catch (e) { left.push(item); }
     }
