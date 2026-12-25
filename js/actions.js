@@ -19,6 +19,7 @@ const ui = {
   reviewOrder: null, ratingSel: 0,
   attach: null, voice: null, rec: null, msgRef: null, replyTo: null, focusMsg: false,
   msgQuery: '', typing: null, jumpMsg: null, _lastFocus: null,
+  emojiOpen: false, emojiTab: 'smile',
   feedLimit: 6, onboardPending: false, focusExploreSearch: false,
   storyIdx: 0, modal: null,
   authEmail: '', authName: '', authHandle: ''
@@ -99,7 +100,8 @@ function applyRoute() {
     }
   }
   ui.view = view; ui.param = param;
-  if (view !== 'messages') ui.msgQuery = '';
+  if (view !== 'messages') { ui.msgQuery = ''; ui.emojiOpen = false; }
+  else if (!param) ui.emojiOpen = false;
   if (ui.typing && (view !== 'messages' || ui.typing.threadId !== param)) ui.typing = null;
   if (view !== 'messages') { ui.voice = null; if (ui.rec && typeof stopVoiceRec === 'function') stopVoiceRec(true); }
 }
@@ -122,7 +124,7 @@ function handleNav(path) {
   }
   ui.modal = null; ui.pending = []; ui.attach = null; ui.voice = null; ui.msgRef = null; ui.replyTo = null; ui.reviewOrder = null; ui.ratingSel = 0;
   if (ui.rec && typeof stopVoiceRec === 'function') stopVoiceRec(true);
-  ui.typing = null; ui.jumpMsg = null; ui._lastFocus = null;
+  ui.typing = null; ui.jumpMsg = null; ui._lastFocus = null; ui.emojiOpen = false;
   if (path === 'messages') ui.msgQuery = '';
   renderModal();
   if (path === 'create') ui.createTab = 'post';
@@ -134,6 +136,7 @@ function render(opts) {
   const app = $('#app');
   if (!app) return;
   if (typeof ensureExtrasData === 'function') ensureExtrasData();
+  document.body.classList.toggle('chat-fullscreen', ui.view === 'messages' && !!ui.param);
   if (ui.view === 'auth') {
     app.innerHTML = authView();
     document.body.classList.add('auth-mode');
@@ -220,6 +223,7 @@ function renderModal() {
   else if (m.type === 'report') html = reportModalHTML(m);
   else if (m.type === 'onboarding') html = onboardingModalHTML();
   else if (m.type === 'notif-prompt') html = notifPromptModalHTML(m);
+  else if (m.type === 'follows') html = followsModalHTML(m);
   else if (m.type === 'palette') html = paletteModalHTML();
   else if (m.type === 'edit-product') html = editProductModalHTML(m.id);
   else if (m.type === 'edit-service') html = editServiceModalHTML(m.id);
@@ -310,6 +314,24 @@ async function sendMessage(threadId, form) {
   }
   render();
   toast('Сообщение отправлено.');
+}
+
+async function sendSticker(threadId, sticker) {
+  const me = meUser();
+  const t = state.threads.find(x => x.id === threadId);
+  if (!me || !t || !sticker) return;
+  if (typeof stopVoiceRec === 'function' && ui.rec) stopVoiceRec(true);
+  if (!!state.settings.offline) {
+    const m = { id: uid('m'), from: me.id, text: sticker, at: Date.now(), status: 'queue' };
+    t.messages.push(m);
+    state.queue.push({ threadId: t.id, msgId: m.id });
+    save(); render();
+    toast('Нет сети: стикер сохранён в очереди.');
+    return;
+  }
+  try { await dbSendMessage(threadId, { text: sticker }); }
+  catch (e) { toast('Не удалось отправить стикер: ' + ((e && e.message) || e)); return; }
+  render();
 }
 
 async function publishFromForm(kind, form) {
