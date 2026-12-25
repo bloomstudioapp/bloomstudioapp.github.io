@@ -1354,3 +1354,23 @@ a:hover .avatar,.follow-who:hover .avatar{transform:scale(1.05)}
 .status-bg-item.active{border-color:#fff;box-shadow:0 0 0 2px var(--accent,#5b7cfa)}
 .status-preview{margin:6px 0 14px;padding:16px;border-radius:16px;color:#fff;font-weight:700;text-align:center;min-height:54px;display:flex;align-items:center;justify-content:center;transition:background .25s ease}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.circle-viewer-stage.from-origin{transform:none!important;opacity:1!important}}
+
+/* v19.1: fix chat fullscreen over bottom nav */
+body.chat-fullscreen .bottom-nav,
+body.chat-fullscreen .topbar,
+body.chat-fullscreen .sidebar{display:none!important}
+body.chat-fullscreen .view{animation:none!important;transform:none!important;opacity:1!important}
+body.chat-fullscreen .msg-layout.has-thread{z-index:200!important}
+.msg-layout.has-thread .chat{overflow:hidden}
+.msg-layout.has-thread .composer-bar{flex:none}
+
+/* v19.2: performance — remove per-render animations and heavy blur */
+.view,.msg,.badge,.modal,.modal-backdrop,.circle-viewer-controls,.cv-close{animation:none!important}
+.card:hover,.msg-layout:hover,.post-card:hover,.product-card:hover,.work-card:hover{transform:none!important}
+.card,.work-card,.post-card,.product-card,.msg-layout{transition:box-shadow .2s ease,border-color .2s ease!important}
+.bottom-nav,.topbar,.circle-backdrop{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.bottom-nav{background:var(--surface)!important}
+.circle-backdrop{background:rgba(10,12,22,.82)!important}
+.cover img,.cover-video,.chat-wall-video{transition:none!important}
+.chat-wall-video{opacity:.85}
+@media (prefers-reduced-motion: reduce){.view,.msg,.badge,.modal,.modal-backdrop{animation:none!important}}
