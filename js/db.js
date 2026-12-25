@@ -1,0 +1,838 @@
+/* Bloom Studio — backend: Supabase (Auth, Postgres, Storage, Realtime) + демо-режим */
+'use strict';
+
+function readSupabaseConfig() {
+  let url = '', key = '';
+  try {
+    const saved = JSON.parse(localStorage.getItem('bloom-supabase-cfg') || 'null');
+    if (saved && saved.url && saved.key) { url = saved.url; key = saved.key; }
+  } catch (e) { /* ignore */ }
+  if (!url && typeof window !== 'undefined' && window.BLOOM_CONFIG) {
+    url = window.BLOOM_CONFIG.supabaseUrl || '';
+    key = window.BLOOM_CONFIG.supabaseKey || '';
+  }
+  return { url: String(url).trim().replace(/\/+$/, ''), key: String(key).trim() };
+}
+function hasSupabaseLib() { return typeof window !== 'undefined' && !!window.supabase && typeof window.supabase.createClient === 'function'; }
+function detectMode() {
+  let forced = '';
+  try { forced = localStorage.getItem('bloom-mode') || ''; } catch (e) { /* ignore */ }
+  if (forced === 'demo') return 'demo';
+  const cfg = readSupabaseConfig();
+  return (cfg.url && cfg.key && hasSupabaseLib()) ? 'supabase' : 'demo';
+}
+
+function translateDbError(err) {
+  const m = String((err && err.message) || err || '');
+  if (/row-level security|permission denied/i.test(m)) return 'Нет прав на это действие. Проверьте, что SQL-схема из supabase/schema.sql применена.';
+  if (/duplicate key|unique/i.test(m)) return 'Такая запись уже существует.';
+  if (/Could not find the table|schema cache/i.test(m)) return 'В базе нет нужной таблицы — выполните supabase/schema.sql.';
+  if (/Failed to fetch|NetworkError|Load failed|fetch|timeout/i.test(m)) return 'Нет связи с сервером. Проверьте интернет.';
+  if (/JWT|not authenticated|invalid claim/i.test(m)) return 'Сессия истекла — войдите заново.';
+  if (/invalid input syntax for type uuid/i.test(m)) return 'Некорректный идентификатор записи.';
+  return m || 'Неизвестная ошибка';
+}
+function translateAuthError(msg) {
+  const m = String(msg || '');
+  if (/Invalid login credentials/i.test(m)) return 'Неверный email или пароль.';
+  if (/Email not confirmed/i.test(m)) return 'Email не подтверждён. Проверьте почту и перейдите по ссылке из письма.';
+  if (/User already registered|already been registered|already exists/i.test(m)) return 'Аккаунт с таким email уже существует. Войдите или восстановите пароль.';
+  if (/Password should be at least/i.test(m)) return 'Пароль должен быть не короче 6 символов.';
+  if (/rate limit|Too many|over_email_send_rate_limit/i.test(m)) return 'Слишком много попыток. Попробуйте через пару минут.';
+  if (/Unable to validate email|invalid format/i.test(m)) return 'Проверьте email — похоже, в нём опечатка.';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Нет связи с сервером. Проверьте интернет.';
+  return 'Ошибка: ' + m;
+}
+
+function groupBy(rows, key) {
+  const m = {};
+  (rows || []).forEach(r => { const k = r[key]; (m[k] = m[k] || []).push(r); });
+  return m;
+}
+let localSeenStories = [];
+
+function applySnapshot(s) {
+  const meId = state.currentUserId;
+  const follows = s.follows || [], saved = s.saved || [];
+  const followingBy = groupBy(follows, 'follower_id');
+  const savedBy = groupBy(saved, 'user_id');
+  const users = (s.profiles || []).map(p => ({
+    id: p.id, name: p.name || 'Автор', handle: p.handle || 'author', tone: hashStr(p.id) % 8,
+    bio: p.bio || '', dirs: Array.isArray(p.dirs) ? p.dirs : [], links: Array.isArray(p.links) ? p.links : [],
+    avatar: p.avatar_url || null,
+    following: (followingBy[p.id] || []).map(f => f.following_id),
+    saved: p.id === meId ? ((savedBy[meId] || []).map(x => x.post_id)) : [],
+    seenStories: p.id === meId ? localSeenStories.slice() : []
+  }));
+  const likesBy = groupBy(s.post_likes || [], 'post_id');
+  const commentsBy = groupBy(s.comments || [], 'post_id');
+  const posts = (s.posts || []).map(p => ({
+    id: p.id, userId: p.user_id, text: p.text || '', images: Array.isArray(p.images) ? p.images : [],
+    category: p.category || '', tags: Array.isArray(p.tags) ? p.tags : [], at: Date.parse(p.created_at) || Date.now(),
+    visibility: p.visibility || 'all',
+    likes: (likesBy[p.id] || []).map(l => l.user_id),
+    comments: (commentsBy[p.id] || []).map(c => ({ id: c.id, userId: c.user_id, text: c.text, at: Date.parse(c.created_at) || Date.now() }))
+  }));
+  const now = Date.now();
+  const stories = (s.stories || []).filter(x => !x.expires_at || Date.parse(x.expires_at) > now)
+    .map(st => ({ id: st.id, userId: st.user_id, ref: st.image_url, caption: st.caption || '', at: Date.parse(st.created_at) || now, views: [] }));
+  const works = (s.works || []).map(w => ({ id: w.id, userId: w.user_id, title: w.title, collection: w.collection || 'Без коллекции', category: w.category || '', desc: w.description || '', image: w.image_url, likes: w.likes || 0, at: Date.parse(w.created_at) || now }));
+  const products = (s.products || []).map(p => ({ id: p.id, userId: p.user_id, title: p.title, desc: p.description || '', price: p.price, category: p.category || '', image: p.image_url, at: Date.parse(p.created_at) || now }));
+  const services = (s.services || []).map(sv => ({ id: sv.id, userId: sv.user_id, title: sv.title, desc: sv.description || '', priceFrom: sv.price_from, priceTo: sv.price_to || null, term: sv.term || 'По договорённости', examples: Array.isArray(sv.examples) ? sv.examples : [], at: Date.parse(sv.created_at) || now }));
+  const evBy = groupBy(s.order_events || [], 'order_id');
+  const orders = (s.orders || []).map(o => ({ id: o.id, buyerId: o.buyer_id, sellerId: o.seller_id, kind: o.kind, refId: o.ref_id || null, title: o.title, price: o.price, status: o.status, at: Date.parse(o.created_at) || now, history: (evBy[o.id] || []).map(e => ({ status: e.status, at: Date.parse(e.created_at) || now })) }));
+  const reviews = (s.reviews || []).map(r => ({ id: r.id, orderId: r.order_id, sellerId: r.seller_id, buyerId: r.buyer_id, rating: r.rating, text: r.text, at: Date.parse(r.created_at) || now }));
+  const msgsBy = groupBy(s.messages || [], 'conversation_id');
+  const readsBy = {};
+  (s.reads || []).forEach(r => {
+    readsBy[r.conversation_id] = readsBy[r.conversation_id] || {};
+    readsBy[r.conversation_id][r.user_id] = Date.parse(r.last_read_at) || 0;
+  });
+  const threads = (s.conversations || []).filter(c => c.user_a === meId || c.user_b === meId).map(c => {
+    const peerId = c.user_a === meId ? c.user_b : c.user_a;
+    const convReads = readsBy[c.id] || {};
+    const msgs = (msgsBy[c.id] || []).map(m => {
+      const at = Date.parse(m.created_at) || now;
+      return {
+        id: m.id, from: m.sender_id, text: m.text || '', image: m.image_url || null,
+        ref: (m.ref_type && m.ref_id) ? { type: m.ref_type, id: m.ref_id } : null,
+        reply: m.reply || null,
+        at: at, status: 'sent',
+        read: m.sender_id === meId ? ((convReads[peerId] || 0) >= at) : false
+      };
+    });
+    const lastRead = convReads[meId] || 0;
+    const unread = msgs.filter(m => m.from !== meId && m.at > lastRead).length;
+    return { id: c.id, participants: [c.user_a, c.user_b], messages: msgs, unread: unread ? { [meId]: unread } : {} };
+  });
+  const notifications = (s.notifications || []).map(n => ({ id: n.id, userId: n.user_id, type: n.type, actorId: n.actor_id || null, text: n.text || '', link: n.link || null, read: !!n.read, at: Date.parse(n.created_at) || now }));
+  const reports = (s.reports || []).map(r => ({ id: r.id, userId: r.user_id, kind: r.target_type, targetId: r.target_id, reason: r.reason, comment: r.comment || '', at: Date.parse(r.created_at) || now }));
+
+  state.users = users; state.posts = posts; state.stories = stories; state.works = works; state.products = products;
+  state.services = services; state.orders = orders; state.reviews = reviews; state.threads = threads; state.notifications = notifications;
+  state.reports = reports;
+}
+
+async function dataUrlToBlob(dataUrl) {
+  const m = /^data:([^;]+);base64,(.+)$/.exec(String(dataUrl || ''));
+  if (!m) return null;
+  const bin = atob(m[2]);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: m[1] || 'image/jpeg' });
+}
+async function uploadImage(dataUrl, folder) {
+  if (!Backend.client || !state.currentUserId) throw new Error('Нет подключения к серверу.');
+  if (!/^data:/.test(String(dataUrl || ''))) return dataUrl;
+  const blob = await dataUrlToBlob(dataUrl);
+  if (!blob) throw new Error('Не удалось подготовить изображение.');
+  const path = state.currentUserId + '/' + (folder || 'misc') + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+  const up = await Backend.client.storage.from('bloom').upload(path, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' });
+  if (up.error) throw new Error('Storage: ' + translateDbError(up.error));
+  const pub = Backend.client.storage.from('bloom').getPublicUrl(path);
+  return pub.data.publicUrl;
+}
+
+const Backend = {
+  mode: detectMode(),
+  cfg: readSupabaseConfig(),
+  client: null,
+  remoteError: '',
+  lastError: '',
+  channel: null,
+  _busy: false,
+  _pending: false,
+  _timer: null,
+  typingChannel: null,
+  _typingTimer: null,
+  _lastTypingAt: 0,
+
+  async boot() {
+    if (this.mode !== 'supabase') return;
+    if (!this.cfg.url || !this.cfg.key || !hasSupabaseLib()) { this.mode = 'demo'; return; }
+    try {
+      this.client = window.supabase.createClient(this.cfg.url, this.cfg.key, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      });
+    } catch (e) {
+      this.mode = 'demo';
+      this.remoteError = 'Не удалось инициализировать Supabase: ' + (e && e.message || e);
+      return;
+    }
+    try {
+      this.client.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT') {
+          if (state.currentUserId) { state.currentUserId = null; this.unsubscribe(); render(); }
+          return;
+        }
+        if (event === 'PASSWORD_RECOVERY') { ui.recovering = true; ui.view = 'auth'; ui.authMode = 'recovery'; render(); return; }
+        if (event === 'SIGNED_IN' && session && session.user && session.user.id !== state.currentUserId) {
+          state.currentUserId = session.user.id;
+          this.afterLogin().then(() => {
+            if (ui.recovering) { ui.view = 'auth'; ui.authMode = 'recovery'; render(); }
+            else if (ui.view === 'auth') go('home');
+            else { applyRoute(); render(); }
+          }).catch(() => {});
+        }
+      });
+    } catch (e) { /* ignore listener errors */ }
+    try {
+      const res = await this.client.auth.getSession();
+      const session = res && res.data && res.data.session;
+      if (session && session.user) {
+        state.currentUserId = session.user.id;
+        await this.afterLogin();
+        if (ui.view === 'auth' && !ui.recovering) location.hash = '#/home';
+      } else {
+        state.currentUserId = null;
+      }
+    } catch (e) {
+      this.remoteError = 'Нет связи с сервером Supabase. Проверьте интернет или откройте демо-режим.';
+      state.currentUserId = null;
+    }
+  },
+
+  async afterLogin() {
+    const c = this.client, me = state.currentUserId;
+    if (!c || !me) return;
+    try {
+      const res = await c.from('profiles').select('id').eq('id', me).maybeSingle();
+      if (!res.error && !res.data) {
+        const ures = await c.auth.getUser();
+        const user = ures && ures.data && ures.data.user;
+        const md = (user && user.user_metadata) || {};
+        let name = String(md.name || '').trim();
+        if (!name) { const email = (user && user.email) || ''; name = email ? email.split('@')[0] : 'Автор'; }
+        let base = String(md.handle || name).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 16);
+        if (base.length < 3) base = 'author';
+        await c.from('profiles').insert({ id: me, name: name.slice(0, 60), handle: base + '_' + Math.random().toString(36).slice(2, 6) });
+      }
+    } catch (e) { /* профиль создаст триггер; продолжаем загрузку */ }
+    await this.loadSnapshot();
+    this.subscribe();
+  },
+
+  async loadSnapshot() {
+    const c = this.client, me = state.currentUserId;
+    if (!c || !me) return;
+    const q = {
+      profiles: c.from('profiles').select('*').limit(1000),
+      follows: c.from('follows').select('*').limit(5000),
+      posts: c.from('posts').select('*').order('created_at', { ascending: false }).limit(300),
+      post_likes: c.from('post_likes').select('*').limit(5000),
+      comments: c.from('comments').select('*').order('created_at', { ascending: true }).limit(2000),
+      saved: c.from('saved_posts').select('*').eq('user_id', me),
+      stories: c.from('stories').select('*').gt('expires_at', new Date().toISOString()),
+      works: c.from('works').select('*').order('created_at', { ascending: false }).limit(500),
+      products: c.from('products').select('*').order('created_at', { ascending: false }).limit(500),
+      services: c.from('services').select('*').order('created_at', { ascending: false }).limit(500),
+      orders: c.from('orders').select('*').order('created_at', { ascending: false }).limit(500),
+      order_events: c.from('order_events').select('*').order('created_at', { ascending: true }).limit(3000),
+      reviews: c.from('reviews').select('*').order('created_at', { ascending: false }).limit(1000),
+      conversations: c.from('conversations').select('*').order('created_at', { ascending: false }).limit(200),
+      messages: c.from('messages').select('*').order('created_at', { ascending: true }).limit(3000),
+      reads: c.from('conversation_reads').select('*'),
+      notifications: c.from('notifications').select('*').eq('user_id', me).order('created_at', { ascending: false }).limit(100),
+      reports: c.from('reports').select('*').eq('user_id', me)
+    };
+    const keys = Object.keys(q);
+    const results = await Promise.all(keys.map(k => q[k]));
+    const snap = {}, errs = [];
+    keys.forEach((k, i) => {
+      const r = results[i];
+      if (r && r.error) errs.push(k + ': ' + r.error.message);
+      snap[k] = (r && r.data) || [];
+    });
+    if (errs.length === keys.length) throw new Error(errs[0]);
+    this.lastError = errs.join('; ');
+    applySnapshot(snap);
+  },
+
+  async refresh() {
+    if (this.mode !== 'supabase' || !this.client || !state.currentUserId) return;
+    if (this._busy) { this._pending = true; return; }
+    this._busy = true;
+    if (typeof refreshNetStatus === 'function') refreshNetStatus();
+    try {
+      do {
+        this._pending = false;
+        await this.loadSnapshot();
+      } while (this._pending);
+      this.remoteError = '';
+      if (state.currentUserId && ui.view !== 'auth') render();
+    } catch (e) {
+      this.remoteError = (e && e.message) || String(e);
+    } finally { this._busy = false; if (typeof refreshNetStatus === 'function') refreshNetStatus(); }
+  },
+
+  subscribe() {
+    if (this.channel || !this.client || this.mode !== 'supabase') return;
+    const tables = ['profiles', 'follows', 'posts', 'post_likes', 'comments', 'saved_posts', 'stories', 'works', 'products', 'services', 'orders', 'order_events', 'reviews', 'conversations', 'messages', 'conversation_reads', 'notifications'];
+    try {
+      let ch = this.client.channel('bloom-sync');
+      tables.forEach(t => { ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => this.scheduleReload()); });
+      this.channel = ch.subscribe();
+    } catch (e) { /* realtime недоступен — останутся ручные обновления после действий */ }
+    this.subscribeTyping();
+  },
+  unsubscribe() {
+    if (this.channel && this.client) { try { this.client.removeChannel(this.channel); } catch (e) { /* ignore */ } }
+    this.channel = null;
+    if (this._timer) { clearTimeout(this._timer); this._timer = null; }
+    this.unsubscribeTyping();
+  },
+  scheduleReload() {
+    if (this._timer) clearTimeout(this._timer);
+    this._timer = setTimeout(() => { this._timer = null; this.refresh(); }, 350);
+  },
+  subscribeTyping() {
+    if (this.typingChannel || !this.client || this.mode !== 'supabase') return;
+    try {
+      this.typingChannel = this.client.channel('bloom-typing', { config: { broadcast: { self: false } } })
+        .on('broadcast', { event: 'typing' }, payload => this.onTyping(payload || {}))
+        .subscribe();
+    } catch (e) { /* ignore */ }
+  },
+  unsubscribeTyping() {
+    if (this.typingChannel && this.client) { try { this.client.removeChannel(this.typingChannel); } catch (e) { /* ignore */ } }
+    this.typingChannel = null;
+    if (this._typingTimer) { clearTimeout(this._typingTimer); this._typingTimer = null; }
+    if (ui.typing) { ui.typing = null; if (typeof updateTypingIndicator === 'function') updateTypingIndicator(); }
+  },
+  onTyping(p) {
+    if (!p || !p.conversationId || !state.currentUserId || p.userId === state.currentUserId) return;
+    const t = state.threads.find(x => x.id === p.conversationId); if (!t) return;
+    ui.typing = { threadId: p.conversationId, name: p.name || userById(p.userId).name, until: Date.now() + 3000 };
+    if (typeof updateTypingIndicator === 'function') updateTypingIndicator();
+    if (this._typingTimer) clearTimeout(this._typingTimer);
+    const convId = p.conversationId;
+    this._typingTimer = setTimeout(() => {
+      this._typingTimer = null;
+      if (ui.typing && ui.typing.threadId === convId) { ui.typing = null; if (typeof updateTypingIndicator === 'function') updateTypingIndicator(); }
+    }, 3100);
+  },
+  broadcastTyping(conversationId) {
+    if (this.mode !== 'supabase' || !this.typingChannel || !conversationId) return;
+    const now = Date.now();
+    if (this._lastTypingAt && now - this._lastTypingAt < 1800) return;
+    this._lastTypingAt = now;
+    try {
+      const me = meUser();
+      this.typingChannel.send({ type: 'broadcast', event: 'typing', payload: { conversationId: conversationId, userId: state.currentUserId, name: me ? me.name : '' } });
+    } catch (e) { /* ignore */ }
+  },
+
+  async notify(userId, type, text, link) {
+    if (this.mode !== 'supabase' || !this.client || !userId || !state.currentUserId) return;
+    if (userId === state.currentUserId) return;
+    try {
+      await this.client.from('notifications').insert({ user_id: userId, actor_id: state.currentUserId, type: type, text: text, link: link || null });
+    } catch (e) { /* уведомление не критично */ }
+  },
+
+  async sendMessageRemote(threadId, m) {
+    const c = this.client, me = state.currentUserId;
+    let image_url = null;
+    if (m.image) image_url = await uploadImage(m.image, 'chat');
+    const row = {
+      conversation_id: threadId, sender_id: me, text: m.text || '', image_url: image_url,
+      ref_type: (m.ref && m.ref.type) || null, ref_id: (m.ref && m.ref.id) || null,
+      reply: m.reply || null
+    };
+    const res = await c.from('messages').insert(row);
+    if (res.error) throw new Error(translateDbError(res.error));
+    const t = state.threads.find(x => x.id === threadId);
+    const peerId = t ? t.participants.find(p => p !== me) : null;
+    if (peerId) this.notify(peerId, 'messages', 'прислал вам сообщение.', 'messages/' + threadId).catch(() => { });
+  }
+};
+
+/* ---------- auth ---------- */
+async function authSignIn(email, pass) {
+  if (Backend.mode !== 'supabase' || !Backend.client) return { error: 'Сервер не подключён.' };
+  try {
+    const res = await Backend.client.auth.signInWithPassword({ email, password: pass });
+    if (res.error) return { error: translateAuthError(res.error.message) };
+    state.currentUserId = res.data.user.id;
+    await Backend.afterLogin();
+    return { ok: true };
+  } catch (e) { return { error: translateAuthError(e && e.message) }; }
+}
+async function authSignUp(email, pass, name, handle) {
+  if (Backend.mode !== 'supabase' || !Backend.client) return { error: 'Сервер не подключён.' };
+  try {
+    const res = await Backend.client.auth.signUp({ email, password: pass, options: { data: { name: name, handle: handle } } });
+    if (res.error) return { error: translateAuthError(res.error.message) };
+    if (!res.data.session) {
+      return { confirm: true, message: 'Мы отправили письмо на ' + email + '. Перейдите по ссылке из письма, чтобы подтвердить адрес, затем войдите.' };
+    }
+    state.currentUserId = res.data.user.id;
+    await Backend.afterLogin();
+    return { ok: true };
+  } catch (e) { return { error: translateAuthError(e && e.message) }; }
+}
+async function authSignOut() {
+  if (Backend.mode === 'supabase') {
+    if (Backend.client) { try { await Backend.client.auth.signOut(); } catch (e) { /* ignore */ } }
+    Backend.unsubscribe();
+    const keepSettings = state.settings;
+    state = emptyState();
+    state.settings = keepSettings;
+    state.currentUserId = null;
+    localSeenStories = [];
+    return;
+  }
+  state.currentUserId = null; save();
+}
+async function authResetPassword(email) {
+  if (Backend.mode !== 'supabase' || !Backend.client) return { error: 'Сервер не подключён.' };
+  try {
+    const redirect = location.href.split('#')[0];
+    const res = await Backend.client.auth.resetPasswordForEmail(email, { redirectTo: redirect });
+    if (res.error) return { error: translateAuthError(res.error.message) };
+    return { ok: true };
+  } catch (e) { return { error: translateAuthError(e && e.message) }; }
+}
+async function authUpdatePassword(pass) {
+  if (!Backend.client) return { error: 'Сервер не подключён.' };
+  try {
+    const res = await Backend.client.auth.updateUser({ password: pass });
+    if (res.error) return { error: translateAuthError(res.error.message) };
+    ui.recovering = false; ui.authMode = 'login';
+    return { ok: true };
+  } catch (e) { return { error: translateAuthError(e && e.message) }; }
+}
+function switchToDemo() {
+  try { localStorage.setItem('bloom-mode', 'demo'); } catch (e) { /* ignore */ }
+  Backend.unsubscribe(); Backend.mode = 'demo'; Backend.client = null; Backend.remoteError = '';
+  state = loadState();
+  if (!state.currentUserId) { state.currentUserId = 'u_mira'; save(); }
+  ui.modal = null; ui.param = null; ui.profileFor = null; ui.profileTab = null; ui.attach = null; ui.msgRef = null; ui.recovering = false;
+  renderModal();
+  if (!location.hash || location.hash === '#/' || location.hash === '#/auth') location.hash = '#/home';
+  applyRoute(); render({ top: true });
+  toast('Демо-режим: данные хранятся только в этом браузере.');
+}
+function switchToSupabase() {
+  try { localStorage.removeItem('bloom-mode'); } catch (e) { /* ignore */ }
+  location.hash = '#/auth';
+  location.reload();
+}
+
+/* ---------- domain operations (dual mode) ---------- */
+function markStorySeen(id) {
+  const me = meUser(); if (!me) return;
+  me.seenStories = me.seenStories || [];
+  if (me.seenStories.includes(id)) return;
+  me.seenStories.push(id);
+  if (Backend.mode === 'supabase') { if (localSeenStories.indexOf(id) === -1) localSeenStories.push(id); }
+  else save();
+}
+
+async function dbToggleLike(postId) {
+  const me = meUser(), p = state.posts.find(x => x.id === postId); if (!me || !p) return;
+  const liked = p.likes.includes(me.id);
+  if (Backend.mode === 'supabase') {
+    const c = Backend.client;
+    const res = liked ? await c.from('post_likes').delete().eq('post_id', postId).eq('user_id', me.id)
+      : await c.from('post_likes').insert({ post_id: postId, user_id: me.id });
+    if (res.error) { toast('Не удалось сохранить отметку: ' + translateDbError(res.error)); return; }
+    if (!liked && p.userId !== me.id) Backend.notify(p.userId, 'likes', 'оценил вашу публикацию.', 'home');
+  }
+  const i = p.likes.indexOf(me.id);
+  if (i === -1) p.likes.push(me.id); else p.likes.splice(i, 1);
+  save(); render();
+}
+
+async function dbToggleSave(postId) {
+  const me = meUser(); if (!me) return;
+  me.saved = me.saved || [];
+  const has = me.saved.includes(postId);
+  if (Backend.mode === 'supabase') {
+    const c = Backend.client;
+    const res = has ? await c.from('saved_posts').delete().eq('post_id', postId).eq('user_id', me.id)
+      : await c.from('saved_posts').insert({ post_id: postId, user_id: me.id });
+    if (res.error) { toast('Не удалось сохранить публикацию: ' + translateDbError(res.error)); return; }
+  }
+  const i = me.saved.indexOf(postId);
+  if (i === -1) { me.saved.push(postId); toast('Публикация сохранена.'); } else { me.saved.splice(i, 1); toast('Публикация убрана из сохранённых.'); }
+  save(); render();
+}
+
+async function dbAddComment(postId, text) {
+  const me = meUser(), p = state.posts.find(x => x.id === postId); if (!me || !p) return;
+  const clean = String(text || '').trim().slice(0, 500);
+  if (!clean) { toast('Напишите комментарий.'); return; }
+  if (Backend.mode === 'supabase') {
+    const res = await Backend.client.from('comments').insert({ post_id: postId, user_id: me.id, text: clean }).select().single();
+    if (res.error) { toast('Не удалось отправить комментарий: ' + translateDbError(res.error)); return; }
+    if (p.userId !== me.id) Backend.notify(p.userId, 'comments', 'прокомментировал вашу публикацию: «' + clean.slice(0, 60) + '».', 'home');
+    p.comments.push({ id: res.data.id, userId: me.id, text: clean, at: Date.parse(res.data.created_at) || Date.now() });
+    save(); render({ focus: '#comment-input' });
+    return;
+  }
+  p.comments.push({ id: uid('c'), userId: me.id, text: clean, at: Date.now() });
+  if (p.userId !== me.id) notify(p.userId, 'comments', me.id, 'прокомментировал вашу публикацию: «' + clean.slice(0, 60) + '».', 'home');
+  save(); render({ focus: '#comment-input' });
+}
+
+async function dbDeletePost(postId) {
+  if (Backend.mode === 'supabase') {
+    const res = await Backend.client.from('posts').delete().eq('id', postId);
+    if (res.error) { toast('Не удалось удалить публикацию: ' + translateDbError(res.error)); return false; }
+    await Backend.refresh(); return true;
+  }
+  state.posts = state.posts.filter(p => p.id !== postId); save(); return true;
+}
+
+async function dbToggleFollow(id) {
+  const me = meUser(); if (!me || id === me.id) return;
+  const u = userById(id); me.following = me.following || [];
+  const has = me.following.includes(id);
+  if (Backend.mode === 'supabase') {
+    const c = Backend.client;
+    const res = has ? await c.from('follows').delete().eq('follower_id', me.id).eq('following_id', id)
+      : await c.from('follows').insert({ follower_id: me.id, following_id: id });
+    if (res.error) { toast('Не удалось изменить подписку: ' + translateDbError(res.error)); return; }
+    if (!has) Backend.notify(id, 'follows', 'подписался на ваши обновления.', 'profile/' + me.id);
+  }
+  const i = me.following.indexOf(id);
+  if (i === -1) { me.following.push(id); toast('Вы подписались на ' + u.name + '.'); } else { me.following.splice(i, 1); toast('Вы отписались от ' + u.name + '.'); }
+  save(); render();
+}
+
+async function dbPublish(kind, data) {
+  const me = meUser(); if (!me) return;
+  if (Backend.mode === 'supabase') {
+    const c = Backend.client;
+    if (kind === 'post') {
+      const urls = [];
+      for (const img of (data.images || [])) urls.push(await uploadImage(img, 'posts'));
+      const res = await c.from('posts').insert({ user_id: me.id, text: data.text || '', images: urls, category: data.category || '', tags: data.tags || [], visibility: data.visibility || 'all' });
+      if (res.error) throw new Error(translateDbError(res.error));
+    } else if (kind === 'story') {
+      const url = await uploadImage(data.image, 'stories');
+      const res = await c.from('stories').insert({ user_id: me.id, image_url: url, caption: data.caption || '' });
+      if (res.error) throw new Error(translateDbError(res.error));
+    } else if (kind === 'product') {
+      const url = await uploadImage(data.image, 'products');
+      const res = await c.from('products').insert({ user_id: me.id, title: data.title, description: data.desc || '', price: data.price, category: data.category || 'Handmade', image_url: url });
+      if (res.error) throw new Error(translateDbError(res.error));
+    } else if (kind === 'service') {
+      const urls = [];
+      for (const img of (data.examples || [])) urls.push(await uploadImage(img, 'services'));
+      const res = await c.from('services').insert({ user_id: me.id, title: data.title, description: data.desc || '', price_from: data.priceFrom, price_to: data.priceTo || null, term: data.term || 'По договорённости', examples: urls });
+      if (res.error) throw new Error(translateDbError(res.error));
+    }
+    await Backend.refresh();
+    return;
+  }
+  if (kind === 'post') state.posts.unshift({ id: uid('p'), userId: me.id, text: data.text || '', images: (data.images || []).slice(), category: data.category || 'Иллюстрация', tags: data.tags || [], at: Date.now(), likes: [], comments: [], visibility: data.visibility || 'all' });
+  else if (kind === 'story') state.stories.unshift({ id: uid('s'), userId: me.id, ref: data.image, caption: (data.caption || '').slice(0, 90), at: Date.now(), views: [] });
+  else if (kind === 'product') state.products.unshift({ id: uid('pr'), userId: me.id, title: data.title, price: data.price, category: data.category || 'Handmade', desc: data.desc || '', image: data.image, at: Date.now() });
+  else if (kind === 'service') state.services.unshift({ id: uid('sv'), userId: me.id, title: data.title, desc: data.desc || '', priceFrom: data.priceFrom, priceTo: data.priceTo || null, term: data.term || 'По договорённости', examples: (data.examples || []).slice(0, 3), at: Date.now() });
+  save();
+}
+
+async function dbAddWork(data) {
+  const me = meUser(); if (!me) return;
+  if (Backend.mode === 'supabase') {
+    const url = await uploadImage(data.image, 'works');
+    const res = await Backend.client.from('works').insert({ user_id: me.id, title: data.title, description: data.desc || '', collection: data.collection || 'Без коллекции', category: data.category || '', image_url: url });
+    if (res.error) throw new Error(translateDbError(res.error));
+    await Backend.refresh();
+    return;
+  }
+  state.works.unshift({ id: uid('w'), userId: me.id, title: data.title, collection: data.collection || 'Без коллекции', category: data.category || '', desc: data.desc || '', image: data.image, likes: 0, at: Date.now() });
+  save();
+}
+
+async function dbUploadAvatar(dataUrl) {
+  const me = meUser(); if (!me) return null;
+  if (Backend.mode === 'supabase') {
+    const url = await uploadImage(dataUrl, 'avatars');
+    const res = await Backend.client.from('profiles').update({ avatar_url: url }).eq('id', me.id);
+    if (res.error) throw new Error(translateDbError(res.error));
+    me.avatar = url; return url;
+  }
+  me.avatar = dataUrl; save(); return dataUrl;
+}
+async function dbRemoveAvatar() {
+  const me = meUser(); if (!me) return;
+  if (Backend.mode === 'supabase') {
+    const res = await Backend.client.from('profiles').update({ avatar_url: null }).eq('id', me.id);
+    if (res.error) throw new Error(translateDbError(res.error));
+  }
+  me.avatar = null; save();
+}
+
+async function dbUpdateProfile(data) {
+  const me = meUser(); if (!me) return;
+  if (Backend.mode === 'supabase') {
+    const res = await Backend.client.from('profiles').update({ name: data.name, handle: data.handle, bio: data.bio, dirs: data.dirs, links: data.links }).eq('id', me.id);
+    if (res.error) {
+      if (res.error.code === '23505' || /duplicate key|unique/i.test(res.error.message || '')) throw new Error('Такой никнейм уже занят.');
+      throw new Error(translateDbError(res.error));
+    }
+    await Backend.refresh();
+    return;
+  }
+  me.name = data.name; me.handle = data.handle; me.bio = data.bio; me.dirs = data.dirs; me.links = data.links; save();
+}
+
+async function dbCreateOrder(kind, refId) {
+  const me = meUser(); if (!me) return null;
+  let item, sellerId, title, price;
+  if (kind === 'product') {
+    item = state.products.find(p => p.id === refId);
+    if (!item) { toast('Товар больше недоступен.'); return null; }
+    sellerId = item.userId; title = item.title; price = item.price;
+  } else {
+    item = state.services.find(s => s.id === refId);
+    if (!item) { toast('Услуга больше недоступна.'); return null; }
+    sellerId = item.userId; title = item.title; price = item.priceFrom;
+  }
+  if (sellerId === me.id) { toast('Это ваш собственный товар — заказ оформить нельзя.'); return null; }
+  if (Backend.mode === 'supabase') {
+    const res = await Backend.client.from('orders').insert({ buyer_id: me.id, seller_id: sellerId, kind: kind, ref_id: refId, title: title, price: price }).select().single();
+    if (res.error) { toast('Не удалось оформить заказ: ' + translateDbError(res.error)); return null; }
+    Backend.notify(sellerId, 'orders', 'оформил заказ «' + title + '».', 'shop/orders');
+    await Backend.refresh();
+    return res.data.id;
+  }
+  const id = uid('o');
+  state.orders.unshift({ id: id, buyerId: me.id, sellerId: sellerId, kind: kind, refId: refId, title: title, price: price, status: 'new', at: Date.now(), history: [{ status: 'new', at: Date.now() }] });
+  notify(sellerId, 'orders', me.id, 'оформил заказ «' + title + '».', 'shop/orders');
+  save();
+  return id;
+}
+
+async function dbSetOrderStatus(o, status) {
+  const me = meUser(); if (!o) return false;
+  if (Backend.mode === 'supabase') {
+    const res = await Backend.client.from('orders').update({ status: status }).eq('id', o.id);
+    if (res.error) { toast('Не удалось изменить статус: ' + translateDbError(res.error)); return false; }
+    if (status === 'accepted') Backend.notify(o.buyerId, 'orders', 'принял ваш заказ «' + o.title + '».', 'shop/orders');
+    else if (status === 'declined') Backend.notify(o.buyerId, 'orders', 'отклонил заказ «' + o.title + '».', 'shop/orders');
+    else if (status === 'done') Backend.notify(o.buyerId, 'orders', 'отметил заказ «' + o.title + '» выполненным. Подтвердите получение.', 'shop/orders');
+    else if (status === 'completed') Backend.notify(o.sellerId, 'orders', 'подтвердил получение заказа «' + o.title + '».', 'shop/orders');
+    await Backend.refresh();
+    return true;
+  }
+  o.status = status; o.history = o.history || []; o.history.push({ status: status, at: Date.now() });
+  if (status === 'accepted') notify(o.buyerId, 'orders', me.id, 'принял ваш заказ «' + o.title + '».', 'shop/orders');
+  else if (status === 'declined') notify(o.buyerId, 'orders', me.id, 'отклонил заказ «' + o.title + '».', 'shop/orders');
+  else if (status === 'done') notify(o.buyerId, 'orders', me.id, 'отметил заказ «' + o.title + '» выполненным. Подтвердите получение.', 'shop/orders');
+  else if (status === 'completed') notify(o.sellerId, 'orders', me.id, 'подтвердил получение заказа «' + o.title + '».', 'shop/orders');
+  save();
+  return true;
+}
+
+async function dbAddReview(o, rating, text) {
+  const me = meUser(); if (!o) return;
+  if (Backend.mode === 'supabase') {
+    const res = await Backend.client.from('reviews').insert({ order_id: o.id, seller_id: o.sellerId, buyer_id: me.id, rating: rating, text: text }).select().single();
+    if (res.error) throw new Error(translateDbError(res.error));
+    Backend.notify(o.sellerId, 'reviews', 'оставил отзыв о заказе «' + o.title + '»: ' + rating + ' из 5.', 'profile/' + o.sellerId);
+    await Backend.refresh();
+    return;
+  }
+  state.reviews.unshift({ id: uid('r'), orderId: o.id, sellerId: o.sellerId, buyerId: me.id, rating: rating, text: text, at: Date.now() });
+  notify(o.sellerId, 'reviews', me.id, 'оставил отзыв о заказе «' + o.title + '»: ' + rating + ' из 5.', 'profile/' + o.sellerId);
+  save();
+}
+
+async function dbEnsureThread(peerId) {
+  const me = meUser();
+  let t = state.threads.find(x => x.participants.length === 2 && x.participants.includes(me.id) && x.participants.includes(peerId));
+  if (t) return t;
+  if (Backend.mode === 'supabase') {
+    const c = Backend.client;
+    const res = await c.from('conversations').insert({ user_a: me.id, user_b: peerId }).select().single();
+    if (res.error) {
+      await Backend.refresh();
+      t = state.threads.find(x => x.participants.includes(me.id) && x.participants.includes(peerId));
+      if (t) return t;
+      throw new Error(translateDbError(res.error));
+    }
+    t = { id: res.data.id, participants: [res.data.user_a, res.data.user_b], messages: [], unread: {} };
+    state.threads.unshift(t);
+    return t;
+  }
+  t = { id: uid('t'), participants: [me.id, peerId], messages: [], unread: {} };
+  state.threads.unshift(t);
+  save();
+  return t;
+}
+
+async function dbSendMessage(threadId, payload) {
+  const me = meUser(); const t = state.threads.find(x => x.id === threadId); if (!t) return false;
+  if (Backend.mode === 'supabase') {
+    await Backend.sendMessageRemote(threadId, payload);
+    await Backend.refresh();
+    return true;
+  }
+  t.messages.push({ id: uid('m'), from: me.id, text: payload.text || '', image: payload.image || null, ref: payload.ref || null, reply: payload.reply || null, at: Date.now(), status: 'sent' });
+  save();
+  return true;
+}
+
+async function dbMarkThreadRead(threadId) {
+  if (Backend.mode !== 'supabase' || !Backend.client || !state.currentUserId) return;
+  const t = state.threads.find(x => x.id === threadId); if (!t) return;
+  const un = (t.unread || {})[state.currentUserId] || 0;
+  if (!un) return;
+  t.unread[state.currentUserId] = 0;
+  try {
+    await Backend.client.from('conversation_reads').upsert({ conversation_id: threadId, user_id: state.currentUserId, last_read_at: new Date().toISOString() }, { onConflict: 'conversation_id,user_id' });
+  } catch (e) { /* ignore */ }
+}
+
+async function dbMarkNotifRead(id) {
+  const n = state.notifications.find(x => x.id === id); if (!n) return;
+  n.read = true;
+  if (Backend.mode === 'supabase' && Backend.client) {
+    try { await Backend.client.from('notifications').update({ read: true }).eq('id', id); } catch (e) { /* ignore */ }
+  } else save();
+}
+async function dbMarkAllNotifsRead() {
+  const me = meUser(); if (!me) return;
+  state.notifications.forEach(n => { if (n.userId === me.id) n.read = true; });
+  if (Backend.mode === 'supabase' && Backend.client) {
+    try { await Backend.client.from('notifications').update({ read: true }).eq('user_id', me.id).eq('read', false); } catch (e) { /* ignore */ }
+  } else save();
+  render();
+}
+
+async function dbDeleteMessage(threadId, msgId) {
+  const me = meUser(); const t = state.threads.find(x => x.id === threadId); if (!me || !t) return;
+  const m = t.messages.find(x => x.id === msgId);
+  if (!m || m.from !== me.id) return;
+  if (Backend.mode === 'supabase') {
+    const res = await Backend.client.from('messages').delete().eq('id', msgId).eq('sender_id', me.id);
+    if (res.error) throw new Error(translateDbError(res.error));
+    state.queue = (state.queue || []).filter(q => q.msgId !== msgId);
+    await Backend.refresh();
+    return;
+  }
+  t.messages = t.messages.filter(x => x.id !== msgId);
+  state.queue = (state.queue || []).filter(q => q.msgId !== msgId);
+  save();
+}
+
+async function dbSubmitReport(kind, targetId, reason, comment) {
+  const me = meUser(); if (!me) return;
+  state.reports = state.reports || [];
+  if (state.reports.some(r => r.userId === me.id && r.kind === kind && r.targetId === targetId)) {
+    throw new Error('Вы уже отправляли жалобу на этот объект.');
+  }
+  if (Backend.mode === 'supabase') {
+    const res = await Backend.client.from('reports').insert({ user_id: me.id, target_type: kind, target_id: targetId, reason: reason, comment: comment || '' });
+    if (res.error) {
+      if (res.error.code === '23505') throw new Error('Вы уже отправляли жалобу на этот объект.');
+      throw new Error(translateDbError(res.error));
+    }
+  }
+  state.reports.unshift({ id: uid('rp'), userId: me.id, kind: kind, targetId: targetId, reason: reason, comment: comment || '', at: Date.now() });
+  save();
+}
+
+/* ---------- гостевой просмотр, вход по ссылке, удаление аккаунта, правка работ/товаров/услуг ---------- */
+async function dbLoadGuest() {
+  const c = Backend.client;
+  if (!c) throw new Error('Сервер не подключён.');
+  const q = {
+    profiles: c.from('profiles').select('*').limit(1000),
+    follows: c.from('follows').select('*').limit(5000),
+    posts: c.from('posts').select('*').eq('visibility', 'all').order('created_at', { ascending: false }).limit(100),
+    post_likes: c.from('post_likes').select('*').limit(5000),
+    comments: c.from('comments').select('*').order('created_at', { ascending: true }).limit(1000),
+    stories: c.from('stories').select('*').gt('expires_at', new Date().toISOString()),
+    works: c.from('works').select('*').order('created_at', { ascending: false }).limit(200),
+    products: c.from('products').select('*').order('created_at', { ascending: false }).limit(200),
+    services: c.from('services').select('*').order('created_at', { ascending: false }).limit(200),
+    reviews: c.from('reviews').select('*').order('created_at', { ascending: false }).limit(500)
+  };
+  const keys = Object.keys(q);
+  const results = await Promise.all(keys.map(k => q[k]));
+  const snap = {}, errs = [];
+  keys.forEach((k, i) => { const r = results[i]; if (r && r.error) errs.push(k + ': ' + r.error.message); snap[k] = (r && r.data) || []; });
+  if (errs.length === keys.length) throw new Error(errs[0]);
+  applySnapshot(snap);
+}
+
+async function authMagicLink(email) {
+  if (Backend.mode !== 'supabase' || !Backend.client) return { error: 'Вход по ссылке доступен в облачном режиме.' };
+  try {
+    const redirect = location.href.split('#')[0];
+    const res = await Backend.client.auth.signInWithOtp({ email: email, options: { emailRedirectTo: redirect, shouldCreateUser: true } });
+    if (res.error) return { error: translateAuthError(res.error.message) };
+    return { ok: true };
+  } catch (e) { return { error: translateAuthError(e && e.message) }; }
+}
+
+async function deleteMyAccount() {
+  if (Backend.mode === 'supabase' && Backend.client) {
+    const res = await Backend.client.rpc('delete_my_account');
+    if (res.error) throw new Error(translateDbError(res.error));
+    try { await Backend.client.auth.signOut(); } catch (e) { /* ignore */ }
+  }
+}
+
+async function dbUpdateProduct(id, data) {
+  const me = meUser(); if (!me) return;
+  if (Backend.mode === 'supabase') {
+    const res = await Backend.client.from('products').update({ title: data.title, price: data.price, category: data.category, description: data.desc }).eq('id', id);
+    if (res.error) throw new Error(translateDbError(res.error));
+    await Backend.refresh(); return;
+  }
+  const p = state.products.find(x => x.id === id && x.userId === me.id); if (!p) return;
+  p.title = data.title; p.price = data.price; p.category = data.category; p.desc = data.desc; save();
+}
+async function dbDeleteProduct(id) {
+  const me = meUser(); if (!me) return;
+  if (Backend.mode === 'supabase') {
+    const res = await Backend.client.from('products').delete().eq('id', id);
+    if (res.error) throw new Error(translateDbError(res.error));
+    await Backend.refresh(); return;
+  }
+  state.products = state.products.filter(x => !(x.id === id && x.userId === me.id)); save();
+}
+async function dbUpdateService(id, data) {
+  const me = meUser(); if (!me) return;
+  if (Backend.mode === 'supabase') {
+    const res = await Backend.client.from('services').update({ title: data.title, description: data.desc, price_from: data.priceFrom, price_to: data.priceTo, term: data.term }).eq('id', id);
+    if (res.error) throw new Error(translateDbError(res.error));
+    await Backend.refresh(); return;
+  }
+  const s = state.services.find(x => x.id === id && x.userId === me.id); if (!s) return;
+  s.title = data.title; s.desc = data.desc; s.priceFrom = data.priceFrom; s.priceTo = data.priceTo; s.term = data.term; save();
+}
+async function dbDeleteService(id) {
+  const me = meUser(); if (!me) return;
+  if (Backend.mode === 'supabase') {
+    const res = await Backend.client.from('services').delete().eq('id', id);
+    if (res.error) throw new Error(translateDbError(res.error));
+    await Backend.refresh(); return;
+  }
+  state.services = state.services.filter(x => !(x.id === id && x.userId === me.id)); save();
+}
+async function dbUpdateWork(id, data) {
+  const me = meUser(); if (!me) return;
+  if (Backend.mode === 'supabase') {
+    const res = await Backend.client.from('works').update({ title: data.title, description: data.desc, collection: data.collection, category: data.category }).eq('id', id);
+    if (res.error) throw new Error(translateDbError(res.error));
+    await Backend.refresh(); return;
+  }
+  const w = state.works.find(x => x.id === id && x.userId === me.id); if (!w) return;
+  w.title = data.title; w.desc = data.desc; w.collection = data.collection; w.category = data.category; save();
+}
+async function dbDeleteWork(id) {
+  const me = meUser(); if (!me) return;
+  if (Backend.mode === 'supabase') {
+    const res = await Backend.client.from('works').delete().eq('id', id);
+    if (res.error) throw new Error(translateDbError(res.error));
+    await Backend.refresh(); return;
+  }
+  state.works = state.works.filter(x => !(x.id === id && x.userId === me.id)); save();
+}
