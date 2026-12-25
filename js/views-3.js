@@ -50,11 +50,20 @@ function profileView() {
     : followBtn(u) + '<button class="btn ghost" type="button" data-action="msg-about" data-kind="user" data-id="' + u.id + '">' + icon('chat') + 'Сообщение</button>' +
       '<button class="btn ghost" type="button" data-action="open-report" data-kind="user" data-id="' + u.id + '" aria-label="Пожаловаться на пользователя" title="Пожаловаться">' + icon('flag') + '</button>';
 
+  const coverSrc = u.cover ? imgSrc(u.cover) : artUri('cover:' + u.id, 'abstract');
+  const coverHTML = '<div class="cover' + (u.cover ? ' has-custom' : '') + '">' +
+    '<img src="' + esc(coverSrc) + '" alt="Обложка профиля: ' + esc(u.name) + '">' +
+    (own ? '<div class="cover-actions">' +
+      '<label class="btn sm cover-btn" title="Сменить обложку профиля">' + icon('camera') + 'Сменить обложку<input class="sr" type="file" accept="image/*" data-upload="cover" aria-label="Загрузить обложку профиля"></label>' +
+      (u.cover ? '<button class="btn sm cover-btn" type="button" data-action="remove-cover" aria-label="Убрать обложку" title="Убрать обложку">' + icon('trash') + '</button>' : '') +
+    '</div>' : '') +
+  '</div>';
+
   return '' +
     '<div class="container">' +
       '<div class="profile">' +
         '<div class="card profile-head">' +
-          '<div class="cover"><img src="' + artUri('cover:' + u.id, 'abstract') + '" alt=""></div>' +
+          coverHTML +
           '<div class="profile-main">' +
             '<div class="profile-id">' + avatar(u, 96) +
               '<div class="pi-text"><h1>' + esc(u.name) + '</h1><div class="handle">@' + esc(u.handle) + (own ? ' · это вы' : '') + '</div></div>' +
@@ -65,8 +74,8 @@ function profileView() {
             (u.links && u.links.length ? '<div class="profile-links">' + u.links.map(l => '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + icon('link') + esc(l.label || l.url) + '</a>').join('') + '</div>' : '') +
             '<div class="stats">' +
               '<div class="stat"><b>' + posts.length + '</b><span>' + plural(posts.length, ['публикация', 'публикации', 'публикаций']) + '</span></div>' +
-              '<div class="stat"><b>' + followersCount(u.id) + '</b><span>подписчиков</span></div>' +
-              '<div class="stat"><b>' + (u.following || []).length + '</b><span>подписок</span></div>' +
+              '<button class="stat stat-link" type="button" data-action="open-follows" data-kind="followers" data-id="' + u.id + '" aria-label="Показать подписчиков"><b>' + followersCount(u.id) + '</b><span>подписчиков</span></button>' +
+              '<button class="stat stat-link" type="button" data-action="open-follows" data-kind="following" data-id="' + u.id + '" aria-label="Показать подписки"><b>' + (u.following || []).length + '</b><span>подписок</span></button>' +
               '<div class="stat"><b>' + (revs.length ? rating.toFixed(1) : '—') + '</b><span>рейтинг</span></div>' +
             '</div>' +
           '</div>' +
@@ -401,6 +410,28 @@ function storyModalHTML() {
     '</div></div></div>';
 }
 
+function followsModalHTML(m) {
+  const u = userById(m && m.id ? m.id : state.currentUserId);
+  const isFollowing = !!(m && m.kind === 'following');
+  const list = isFollowing
+    ? (u.following || []).map(id => state.users.find(x => x.id === id)).filter(Boolean)
+    : state.users.filter(x => (x.following || []).includes(u.id));
+  const title = isFollowing ? 'Подписки' : 'Подписчики';
+  let body;
+  if (!list.length) {
+    body = '<div class="empty" style="margin:4px"><strong>' + (isFollowing ? 'Подписок пока нет' : 'Подписчиков пока нет') + '</strong>' +
+      (isFollowing ? 'Подпишитесь на авторов в «Обзоре» — они появятся здесь.' : 'Когда кто-то подпишется на вас, он появится в этом списке.') + '</div>';
+  } else {
+    body = '<div class="follow-list" role="list">' + list.map(x =>
+      '<div class="follow-row" role="listitem">' +
+        '<a class="follow-who" href="#/profile/' + x.id + '" data-nav="profile/' + x.id + '" aria-label="Открыть профиль: ' + esc(x.name) + '">' + avatar(x, 44) +
+        '<span class="who"><strong>' + esc(x.name) + '</strong><span>@' + esc(x.handle) + '</span></span></a>' + followBtn(x) +
+      '</div>'
+    ).join('') + '</div>';
+  }
+  return modalHead(title + ' · ' + list.length) + '<div class="modal-body">' + body + '</div>';
+}
+
 function editProfileModalHTML() {
   const me = meUser();
   return modalHead('Редактирование профиля') +
@@ -410,6 +441,8 @@ function editProfileModalHTML() {
           '<span id="ep-avatar">' + avatar(me, 72) + '</span>' +
           '<label class="btn ghost sm" for="ep-avatar-file">' + icon('camera') + 'Сменить аватар<input id="ep-avatar-file" class="sr" type="file" accept="image/*" data-upload="avatar" aria-label="Загрузить аватар"></label>' +
           (me.avatar ? '<button class="btn soft sm" type="button" data-action="remove-avatar">Убрать фото</button>' : '') +
+          '<label class="btn ghost sm" for="ep-cover-file">' + icon('image') + 'Сменить обложку<input id="ep-cover-file" class="sr" type="file" accept="image/*" data-upload="cover" aria-label="Загрузить обложку профиля"></label>' +
+          (me.cover ? '<button class="btn soft sm" type="button" data-action="remove-cover">Убрать обложку</button>' : '') +
         '</div>' +
         '<div class="form-row">' +
           '<div class="field"><label for="ep-name">Имя</label><input id="ep-name" type="text" value="' + esc(me.name) + '" maxlength="60"></div>' +
