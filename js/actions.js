@@ -219,6 +219,7 @@ function renderModal() {
   else if (m.type === 'confirm') html = confirmModalHTML(m);
   else if (m.type === 'report') html = reportModalHTML(m);
   else if (m.type === 'onboarding') html = onboardingModalHTML();
+  else if (m.type === 'notif-prompt') html = notifPromptModalHTML(m);
   else if (m.type === 'palette') html = paletteModalHTML();
   else if (m.type === 'edit-product') html = editProductModalHTML(m.id);
   else if (m.type === 'edit-service') html = editServiceModalHTML(m.id);
@@ -252,7 +253,7 @@ function closeModal() {
   ui.modal = null; ui.pending = []; ui.attach = null; ui.voice = null; ui.msgRef = null;
   if (ui.rec && typeof stopVoiceRec === 'function') stopVoiceRec(true);
   if (typeof clearStoryTimer === 'function') clearStoryTimer();
-  if (wasOnboarding) { state.settings.onboarded = true; save(); }
+  if (wasOnboarding) { state.settings.onboarded = true; save(); setTimeout(function () { if (typeof maybeShowNotifPrompt === 'function') maybeShowNotifPrompt(); }, 500); }
   renderModal();
   restoreFocus();
 }
