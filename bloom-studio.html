@@ -2747,6 +2747,23 @@ const IDEA_CATS = ['Живопись', 'Графика', 'Иллюстрация
 const IDEA_XMAS_SUBJECTS = ['елочный шар с зимним лесом', 'фигурка снегиря на ветке', 'игрушка-домик с тёплым окном', 'ёлочная звезда с узором', 'фигурка кота в снегу', 'шар с северным сиянием', 'игрушка-колокольчик с лентой', 'снежинка из бисера', 'игрушка-каток с фигуркой', 'шишка с золотыми каплями'];
 const IDEA_XMAS_METHODS = ['расписать акрилом по стеклу', 'сделать из папье-маше', 'связать крючком с люрексом', 'расписать деревянную заготовку', 'сделать декупаж с кружевом', 'собрать из бисера и бусин', 'слепить из глины с блёстками', 'расписать точечной росписью', 'обернуть бархатом и нитями', 'сделать прозрачной заливкой'];
 const IDEA_XMAS_TWISTS = ['добавь снежинки и блёстки', 'сделай серию из трёх игрушек', 'используй только синие и серебряные цвета', 'спрячь внутри маленькое послание', 'добавь съёмную ленту-подвес', 'сделай игрушку с подсветкой', 'упакуй в крафтовую коробочку', 'добавь отпечаток снега', 'сделай мини-версию для ёлки', 'включи узор из зимних ягод'];
+const IDEA_IMAGES = {
+  xmas: 'assets/ideas/idea-christmas-felt-ornament.jpg',
+  ceramics: 'assets/ideas/idea-ceramics.jpg',
+  painting: 'assets/ideas/idea-painting.jpg',
+  flowers: 'assets/ideas/idea-flowers.jpg',
+  handmade: 'assets/ideas/idea-handmade.jpg',
+  general: 'assets/ideas/idea-general.jpg'
+};
+function ideaImageFor(idea) {
+  const t = ((idea && ((idea.title || '') + ' ' + (idea.text || '') + ' ' + (idea.cat || ''))) || '').toLowerCase();
+  if (/ёлк|елоч|игрушк|новогод|рождеств|снежинк|шар/.test(t)) return IDEA_IMAGES.xmas;
+  if (/цвет|гербари|букет|ботаник|сушен|растен/.test(t)) return IDEA_IMAGES.flowers;
+  if (/керамик|глин|ваз|горш|чашк|посуд/.test(t)) return IDEA_IMAGES.ceramics;
+  if (/handmade|ткан|вышив|текстил|плетен|вязан|украшен/.test(t)) return IDEA_IMAGES.handmade;
+  if (/живопис|аквал|картин|пейзаж|натюрморт|график|иллюстрац|рис/.test(t)) return IDEA_IMAGES.painting;
+  return IDEA_IMAGES.general;
+}
 function ideaArtUri(idea) {
   try { return artUri('idea:' + (idea.id || '') + ':' + (idea.cat || ''), 'abstract'); } catch (e) { return ''; }
 }
@@ -2756,44 +2773,49 @@ const IDEA_TWISTS = ['добавь один яркий акцент', 'спря�
 function ideaPick(arr, rnd) { return arr[Math.floor(rnd * arr.length) % arr.length]; }
 function generateIdeaSet(n, query, forceCat) {
   const out = [], seen = {};
-  const q = String(query || '').trim();
+  const q = String(query || '').trim().slice(0, 80);
   const low = q.toLowerCase();
-  const isXmas = /ёлк|елк|игрушк|новогод|рождеств|снежинк|шар/.test(low) || forceCat === 'Елочные игрушки';
-  const isOtherCat = forceCat && forceCat !== 'Все' && forceCat !== 'Елочные игрушки';
+  const forced = forceCat && forceCat !== 'Все' ? forceCat : null;
+  const xmasQ = /ёлк|елоч|елочн|игрушк|новогод|рождеств|снежинк/.test(low);
+  const isXmas = forced === 'Елочные игрушки' || xmasQ;
+  let cat;
+  if (forced) cat = forced;
+  else if (xmasQ) cat = 'Елочные игрушки';
+  else if (/керамик|глин|ваз|горш|чашк|посуд/.test(low)) cat = 'Керамика';
+  else if (/украшен|handmade|ткан|вышив|текстил|вязан/.test(low)) cat = 'Handmade';
+  else if (q) cat = 'Своя тема';
+  else cat = ideaPick(IDEA_CATS, Math.random());
+  const methods = (isXmas ? IDEA_XMAS_METHODS : IDEA_METHODS).slice();
+  const twists = (isXmas ? IDEA_XMAS_TWISTS : IDEA_TWISTS).slice();
+  if (/ват/.test(low)) methods.unshift('сформировать из ваты, придать форму и расписать акрилом');
+  if (/солен|тест/.test(low)) methods.unshift('слепить из солёного теста и раскрасить');
   let guard = 0;
-  while (out.length < (n || 6) && guard++ < 300) {
-    const rnd = Math.random();
-    let cat, subject, method, twist;
-    if (isXmas) {
-      cat = 'Елочные игрушки';
+  while (out.length < (n || 6) && guard++ < 500) {
+    let subject, method, twist;
+    if (q) {
+      subject = q;
+      method = ideaPick(methods, Math.random());
+      twist = ideaPick(twists, Math.random());
+    } else if (isXmas) {
       subject = ideaPick(IDEA_XMAS_SUBJECTS, Math.random());
       method = ideaPick(IDEA_XMAS_METHODS, Math.random());
       twist = ideaPick(IDEA_XMAS_TWISTS, Math.random());
-      if (q && !/ёлк|елк|игрушк|новогод|рождеств/.test(low)) subject = q + ': ' + subject;
-    } else if (isOtherCat) {
-      cat = forceCat;
-      subject = q || ideaPick(IDEA_SUBJECTS, Math.random());
-      method = ideaPick(IDEA_METHODS, Math.random());
-      twist = ideaPick(IDEA_TWISTS, Math.random());
-    } else if (q) {
-      cat = forceCat && forceCat !== 'Все' ? forceCat : (ideaPick(IDEA_CATS, Math.random()));
-      subject = q;
-      method = ideaPick(IDEA_METHODS, Math.random());
-      twist = ideaPick(IDEA_TWISTS, Math.random());
     } else {
-      cat = ideaPick(IDEA_CATS, rnd);
       subject = ideaPick(IDEA_SUBJECTS, Math.random());
       method = ideaPick(IDEA_METHODS, Math.random());
       twist = ideaPick(IDEA_TWISTS, Math.random());
     }
-    if (seen[subject + method]) continue;
-    seen[subject + method] = 1;
+    const key = subject + method + twist;
+    if (seen[key]) continue;
+    seen[key] = 1;
     out.push({
       id: uid('idea'),
       cat: cat,
       title: subject.charAt(0).toUpperCase() + subject.slice(1),
-      text: 'Тема: ' + subject + '. Техника: ' + method + '. Вызов: ' + twist + '.',
-      tags: [cat, 'челлендж', 'идея']
+      text: q
+        ? 'Ваш запрос: «' + q + '». Как сделать: ' + method + '. Идея-вызов: ' + twist + '.'
+        : 'Тема: ' + subject + '. Техника: ' + method + '. Вызов: ' + twist + '.',
+      tags: [cat, q ? 'по запросу' : 'челлендж', 'идея']
     });
   }
   return out;
@@ -2814,7 +2836,7 @@ function ideasViewHTML() {
     '</div>' +
     '<div class="chips ideas-chips">' + cats.map(c => '<button class="chip' + (curCat === c ? ' active' : '') + '" type="button" data-action="ideas-cat" data-cat="' + esc(c) + '" aria-pressed="' + (curCat === c) + '">' + esc(c) + '</button>').join('') + '</div>' +
     (list.length ? '<div class="ideas-grid">' + list.map((idea, i) => '<article class="card idea-card">' +
-      '<div class="idea-media"><img src="' + esc(ideaArtUri(idea)) + '" alt="Пример работы: ' + esc(idea.title) + '" loading="lazy"></div>' +
+      '<div class="idea-media"><img src="' + esc(ideaImageFor(idea)) + '" alt="Пример работы по теме: ' + esc(idea.title) + '" loading="lazy"></div>' +
       '<div class="idea-top"><span class="chip accent">' + esc(idea.cat) + '</span><span class="idea-num">#' + String(i + 1).padStart(2, '0') + '</span></div>' +
       '<h3>' + esc(idea.title) + '</h3>' +
       '<p>' + esc(idea.text) + '</p>' +
@@ -6565,8 +6587,9 @@ const ACTIONS = {
   'ideas-cat'(el) {
     const cat = el.dataset.cat || 'Все';
     ui.ideasCat = cat;
-    if (cat === 'Все') ui.ideas = generateIdeaSet(6, ui.ideasQuery);
-    else ui.ideas = generateIdeaSet(6, cat === 'Елочные игрушки' ? 'елочные игрушки' : ui.ideasQuery, cat);
+    ui.ideasQuery = '';
+    const inp = document.getElementById('ideas-prompt'); if (inp) inp.value = '';
+    ui.ideas = generateIdeaSet(6, '', cat === 'Все' ? null : cat);
     render();
   },
   'idea-copy'(el) {
@@ -7531,6 +7554,7 @@ function schedulePersistDrafts() {
 
 document.addEventListener('input', function (e) {
   const t = e.target;
+  if (t.id === 'ideas-prompt') { ui.ideasQuery = t.value; return; }
   if (t.id === 'explore-search') {
     ui.exploreQuery = t.value;
     const box = $('#explore-results'); if (box) box.innerHTML = exploreResults();
