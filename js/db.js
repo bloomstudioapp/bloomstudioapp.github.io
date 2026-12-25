@@ -174,8 +174,10 @@ async function uploadImage(dataUrl, folder) {
   if (!/^data:/.test(String(dataUrl || ''))) return dataUrl;
   const blob = await dataUrlToBlob(dataUrl);
   if (!blob) throw new Error('Не удалось подготовить изображение.');
-  const path = state.currentUserId + '/' + (folder || 'misc') + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
-  const up = await Backend.client.storage.from('bloom').upload(path, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' });
+  const mime = blob.type || 'image/jpeg';
+  const ext = /png/.test(mime) ? 'png' : /webp/.test(mime) ? 'webp' : 'jpg';
+  const path = state.currentUserId + '/' + (folder || 'misc') + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+  const up = await Backend.client.storage.from('bloom').upload(path, blob, { contentType: mime, upsert: false, cacheControl: '31536000' });
   if (up.error) throw new Error('Storage: ' + translateDbError(up.error));
   const pub = Backend.client.storage.from('bloom').getPublicUrl(path);
   return pub.data.publicUrl;
@@ -728,7 +730,7 @@ async function dbRemoveAvatar() {
 async function dbUploadCover(dataUrl) {
   const me = meUser(); if (!me) return null;
   if (Backend.mode === 'supabase') {
-    const url = await uploadImage(dataUrl, 'covers');
+    const url = /^data:video\//i.test(String(dataUrl || '')) ? await uploadVideo(dataUrl, 'covers') : await uploadImage(dataUrl, 'covers');
     const res = await Backend.client.from('profiles').update({ cover_url: url }).eq('id', me.id);
     if (res.error) throw new Error(translateDbError(res.error));
     me.cover = url; return url;
