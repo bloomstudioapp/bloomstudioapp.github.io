@@ -510,8 +510,7 @@ html[data-theme="dark"] .st-done{background:#232B45;color:#9DB0F0}
 .stars .on{color:#E6A23C}
 .stars .on .ic{fill:currentColor;stroke:currentColor}
 .stars.lg .ic{width:20px;height:20px}
-.profile-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none}
-.profile-tabs::-webkit-scrollbar{display:none}
+.profile-tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--border)}
 .ptab{padding:11px 14px;font-size:14px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .ptab:hover{color:var(--text)}
 .ptab.active{color:var(--text);border-bottom-color:var(--accent)}
