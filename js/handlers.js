@@ -69,6 +69,7 @@ function openPalette() { ui.modal = { type: 'palette' }; renderModal(); }
 
 const ACTIONS = {
   backdrop(el, e) { if (e.target === el) closeModal(); },
+  'close-modal'() { closeModal(); },
   'skip-content'(el, e) { if (e && e.preventDefault) e.preventDefault(); const v = $('#view'); if (v && typeof v.focus === 'function') v.focus(); },
   'open-palette'() { openPalette(); },
   'palette-go'(el) {
@@ -530,7 +531,13 @@ const ACTIONS = {
   },
 
   /* onboarding */
-  'onboard-profile'() { ui.onboardPending = false; closeModal(); ui.profileTab = null; ui.profileFor = state.currentUserId; go('profile'); },
+  'onboard-profile'() {
+    ui.onboardPending = false; closeModal(); ui.profileTab = null; ui.profileFor = state.currentUserId;
+    go('profile');
+    setTimeout(function () {
+      try { if (state.currentUserId && ui.view === 'profile') openModal({ type: 'edit-profile', label: 'Редактирование профиля' }); } catch (e) { /* ignore */ }
+    }, 90);
+  },
   'onboard-work'() {
     ui.onboardPending = false; closeModal();
     ui.createTab = 'post'; ui.pending = ((formDrafts.post && formDrafts.post.images) || []).slice();
@@ -600,6 +607,7 @@ async function handleAuthSubmit(form) {
     if (res.error) return fail(res.error);
     if (res.confirm) return succeed(res.message);
     ui.authMode = 'login'; ui.authEmail = '';
+    if (mode === 'register') state.settings.onboarded = false;
     if (!state.settings.onboarded) ui.onboardPending = true;
     toast(mode === 'register' ? 'Аккаунт создан. Добро пожаловать в Bloom Studio!' : 'С возвращением!');
     go('home');
@@ -849,6 +857,13 @@ document.addEventListener('change', async function (e) {
       if (!val && sent) toast('Соединение восстановлено. Отправлено сообщений: ' + sent + '.');
     } else if (key === 'eco') {
       state.settings.eco = val; save(); render();
+    } else if (key === 'newyear') {
+      state.settings.newyear = val; save(); render();
+    } else if (key === 'browserNotif') {
+      if (val && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        try { await Notification.requestPermission(); } catch (e) { /* ignore */ }
+      }
+      state.settings.browserNotif = val; save(); render();
     } else if (key.indexOf('notif.') === 0) {
       state.settings.notif[key.slice(6)] = val; save();
     }
