@@ -100,6 +100,8 @@ function applyRoute() {
     }
   }
   ui.view = view; ui.param = param;
+  if (typeof stopVoicePlayback === 'function') stopVoicePlayback();
+  if (typeof closeVideoNote === 'function') closeVideoNote();
   if (view !== 'messages') { ui.msgQuery = ''; ui.emojiOpen = false; }
   else if (!param) ui.emojiOpen = false;
   if (ui.typing && (view !== 'messages' || ui.typing.threadId !== param)) ui.typing = null;
@@ -122,6 +124,8 @@ function handleNav(path) {
     go('auth');
     return;
   }
+  if (ui.modal && ui.modal.type === 'video-note' && typeof closeVideoNote === 'function') closeVideoNote();
+  if (typeof stopVoicePlayback === 'function') stopVoicePlayback();
   ui.modal = null; ui.pending = []; ui.attach = null; ui.voice = null; ui.msgRef = null; ui.replyTo = null; ui.reviewOrder = null; ui.ratingSel = 0;
   if (ui.rec && typeof stopVoiceRec === 'function') stopVoiceRec(true);
   ui.typing = null; ui.jumpMsg = null; ui._lastFocus = null; ui.emojiOpen = false;
@@ -224,6 +228,8 @@ function renderModal() {
   else if (m.type === 'onboarding') html = onboardingModalHTML();
   else if (m.type === 'notif-prompt') html = notifPromptModalHTML(m);
   else if (m.type === 'follows') html = followsModalHTML(m);
+  else if (m.type === 'chat-theme') html = chatThemeModalHTML(m);
+  else if (m.type === 'video-note') html = videoNoteModalHTML(m);
   else if (m.type === 'palette') html = paletteModalHTML();
   else if (m.type === 'edit-product') html = editProductModalHTML(m.id);
   else if (m.type === 'edit-service') html = editServiceModalHTML(m.id);
@@ -254,8 +260,10 @@ function restoreFocus() {
 
 function closeModal() {
   const wasOnboarding = !!(ui.modal && ui.modal.type === 'onboarding');
+  const wasVideoNote = !!(ui.modal && ui.modal.type === 'video-note');
   ui.modal = null; ui.pending = []; ui.attach = null; ui.voice = null; ui.msgRef = null;
   if (ui.rec && typeof stopVoiceRec === 'function') stopVoiceRec(true);
+  if (wasVideoNote && typeof closeVideoNote === 'function') closeVideoNote();
   if (typeof clearStoryTimer === 'function') clearStoryTimer();
   if (wasOnboarding) { state.settings.onboarded = true; save(); setTimeout(function () { if (typeof maybeShowNotifPrompt === 'function') maybeShowNotifPrompt(); }, 500); }
   renderModal();
@@ -332,6 +340,46 @@ async function sendSticker(threadId, sticker) {
   try { await dbSendMessage(threadId, { text: sticker }); }
   catch (e) { toast('Не удалось отправить стикер: ' + ((e && e.message) || e)); return; }
   render();
+}
+
+async function sendVoiceNow(threadId, voice) {
+  const me = meUser();
+  const t = state.threads.find(x => x.id === threadId);
+  if (!me || !t || !voice) return;
+  if (typeof stopVoicePlayback === 'function') stopVoicePlayback();
+  const payload = { text: '', image: null, voice: { data: voice.data, dur: voice.dur || 0 }, video: null, ref: null, reply: null };
+  if (!!state.settings.offline) {
+    const m = { id: uid('m'), from: me.id, text: '', audio: voice.data, audioDur: voice.dur || 0, at: Date.now(), status: 'queue' };
+    t.messages.push(m);
+    state.queue.push({ threadId: t.id, msgId: m.id });
+    save(); render();
+    toast('Нет сети: голосовое сообщение сохранено в очереди.');
+    return;
+  }
+  try { await dbSendMessage(threadId, payload); }
+  catch (e) { toast('Не удалось отправить голосовое: ' + ((e && e.message) || e)); return; }
+  render();
+  toast('Голосовое сообщение отправлено.');
+}
+
+async function sendVideoNote(threadId, vn) {
+  const me = meUser();
+  const t = state.threads.find(x => x.id === threadId);
+  if (!me || !t || !vn || !vn.data) return;
+  if (typeof stopVoicePlayback === 'function') stopVoicePlayback();
+  const payload = { text: '', image: null, voice: null, video: { data: vn.data, dur: vn.dur || 1, mime: vn.mime || 'video/webm' }, ref: null, reply: null };
+  if (!!state.settings.offline) {
+    const m = { id: uid('m'), from: me.id, text: '', video: vn.data, videoDur: vn.dur || 1, at: Date.now(), status: 'queue' };
+    t.messages.push(m);
+    state.queue.push({ threadId: t.id, msgId: m.id });
+    save(); render();
+    toast('Нет сети: видеосообщение сохранено в очереди.');
+    return;
+  }
+  try { await dbSendMessage(threadId, payload); }
+  catch (e) { toast('Не удалось отправить видеосообщение: ' + ((e && e.message) || e)); return; }
+  render();
+  toast('Видеосообщение отправлено.');
 }
 
 async function publishFromForm(kind, form) {
