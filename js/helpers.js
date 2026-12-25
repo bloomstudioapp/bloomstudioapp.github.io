@@ -281,12 +281,115 @@ function nyBannerHTML() {
 }
 
 /* ---------- уведомления о новых сообщениях и уведомлениях ---------- */
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  const arr = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+  return arr;
+}
+function pushSupported() {
+  return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window) && /^https?:$/.test(location.protocol);
+}
+function pushUnsupportedHint() {
+  const ua = navigator.userAgent || '';
+  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  if (ios && !standalone) return 'На iPhone уведомления работают только у установленного приложения: Safari → «Поделиться» → «На экран „Домой“», затем откройте его с иконки и включите уведомления.';
+  if (ios) return 'На iPhone уведомления работают с iOS 16.4 у приложения на экране «Домой». Разрешите уведомления в настройках телефона для Bloom Studio.';
+  return 'Этот браузер не поддерживает push-уведомления. Откройте сайт в Chrome, Samsung Internet или Firefox; в браузерах внутри Telegram/VK они не работают.';
+}
+async function pushGetRegistration() {
+  if (!('serviceWorker' in navigator)) return null;
+  try { return await navigator.serviceWorker.ready; } catch (e) { return null; }
+}
+async function pushSaveSubscription(sub) {
+  if (!sub || typeof Backend === 'undefined' || Backend.mode !== 'supabase' || !Backend.client || !state.currentUserId) return false;
+  try {
+    const j = sub.toJSON();
+    const res = await Backend.client.rpc('save_push_subscription', {
+      p_endpoint: j.endpoint,
+      p_p256dh: (j.keys && j.keys.p256dh) || '',
+      p_auth: (j.keys && j.keys.auth) || '',
+      p_ua: (navigator.userAgent || '').slice(0, 180)
+    });
+    return !(res && res.error);
+  } catch (e) { return false; }
+}
+async function enablePushSubscription(askPermission) {
+  if (!pushSupported()) return { ok: false, reason: 'unsupported' };
+  const cfg = window.BLOOM_CONFIG || {};
+  if (!cfg.vapidPublicKey) return { ok: false, reason: 'unsupported' };
+  let perm = Notification.permission;
+  if (perm === 'default' && askPermission) {
+    try { perm = await Notification.requestPermission(); } catch (e) { perm = Notification.permission; }
+  }
+  if (perm !== 'granted') return { ok: false, reason: perm === 'denied' ? 'denied' : 'prompt' };
+  const reg = await pushGetRegistration();
+  if (!reg || !reg.pushManager) return { ok: false, reason: 'unsupported' };
+  try {
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(cfg.vapidPublicKey) });
+    await pushSaveSubscription(sub);
+    return { ok: true, sub: sub };
+  } catch (e) {
+    return { ok: false, reason: 'error', error: (e && e.message) || String(e) };
+  }
+}
+async function pushRemoveFromServer() {
+  try {
+    if (!pushSupported()) return;
+    const reg = await pushGetRegistration();
+    const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+    if (!sub) return;
+    if (typeof Backend !== 'undefined' && Backend.mode === 'supabase' && Backend.client && state.currentUserId) {
+      try { await Backend.client.from('push_subscriptions').delete().eq('endpoint', sub.endpoint); } catch (e) { /* ignore */ }
+    }
+  } catch (e) { /* ignore */ }
+}
+async function disablePushSubscription() {
+  try {
+    if (!pushSupported()) return;
+    const reg = await pushGetRegistration();
+    const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+    if (!sub) return;
+    if (typeof Backend !== 'undefined' && Backend.mode === 'supabase' && Backend.client && state.currentUserId) {
+      try { await Backend.client.from('push_subscriptions').delete().eq('endpoint', sub.endpoint); } catch (e) { /* ignore */ }
+    }
+    try { await sub.unsubscribe(); } catch (e) { /* ignore */ }
+  } catch (e) { /* ignore */ }
+}
+function syncPushAfterLogin() {
+  try {
+    if (!pushSupported()) return;
+    if (Notification.permission !== 'granted') return;
+    if (state.settings && state.settings.browserNotif === false) return;
+    enablePushSubscription(false).catch(function () { /* ignore */ });
+  } catch (e) { /* ignore */ }
+}
 function showBrowserNotification(title, body, link) {
   try {
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     if (state && state.settings && state.settings.browserNotif === false) return;
-    const n = new Notification(title, { body: body, icon: './icons/icon-192.png', tag: 'bloom-' + (link || 'notif') });
-    n.onclick = function () { try { window.focus(); if (link) go(link); n.close(); } catch (e) { /* ignore */ } };
+    const base = location.href.split('#')[0];
+    const url = new URL('./#/' + String(link || '').replace(/^#\/?/, ''), base).href;
+    const opts = { body: body || '', icon: './icons/icon-192.png', badge: './icons/icon-192.png', tag: 'bloom-' + (link || 'notif'), data: { url: url } };
+    const fallback = function () {
+      try {
+        const n = new Notification(title, { body: opts.body, icon: opts.icon, tag: opts.tag });
+        n.onclick = function () { try { window.focus(); if (link) go(link); n.close(); } catch (e) { /* ignore */ } };
+      } catch (e) { /* ignore */ }
+    };
+    // На Android Chrome и iPhone конструктор new Notification не работает — показываем через service worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready.then(function (reg) {
+        if (reg && reg.showNotification) { try { reg.showNotification(title, opts).catch(function () { /* ignore */ }); } catch (e) { fallback(); } }
+        else fallback();
+      }).catch(fallback);
+      return;
+    }
+    fallback();
   } catch (e) { /* ignore */ }
 }
 function announceIncoming(msgs, notifs) {
