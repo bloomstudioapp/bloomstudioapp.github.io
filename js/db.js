@@ -419,7 +419,7 @@ const Backend = {
     if (!this._poll) {
       this._poll = setInterval(() => {
         try { if (this.mode === 'supabase' && state.currentUserId && document.visibilityState === 'visible' && !this._busy) this.refresh(); } catch (e) { /* ignore */ }
-      }, 15000);
+      }, 30000);
     }
     if (!this._visBound) {
       this._visBound = true;
@@ -438,7 +438,11 @@ const Backend = {
   },
   scheduleReload() {
     if (this._timer) clearTimeout(this._timer);
-    this._timer = setTimeout(() => { this._timer = null; this.refresh(); }, 350);
+    this._timer = setTimeout(() => {
+      this._timer = null;
+      if (this.mode !== 'supabase' || !state.currentUserId || document.visibilityState !== 'visible' || this._busy) return;
+      this.refresh();
+    }, 900);
   },
   subscribeTyping() {
     if (this.typingChannel || !this.client || this.mode !== 'supabase') return;
