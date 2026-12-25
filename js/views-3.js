@@ -19,7 +19,8 @@ function profileView() {
     ['posts', 'Публикации', posts.length],
     ['portfolio', 'Портфолио', works.length],
     ['shop', 'Товары и услуги', prods.length + servs.length],
-    ['reviews', 'Отзывы', revs.length]
+    ['reviews', 'Отзывы', revs.length],
+    ['awards', 'Достижения', achievementsCount(u)]
   ];
   if (own) {
     tabs.push(['saved', 'Сохранённое', state.posts.filter(p => (me.saved || []).indexOf(p.id) !== -1).length]);
@@ -29,6 +30,7 @@ function profileView() {
   if (tab === 'portfolio') body = profilePortfolioHTML(u, works, own);
   else if (tab === 'shop') body = profileShopHTML(u, prods, servs, own);
   else if (tab === 'reviews') body = profileReviewsHTML(u, revs, rating);
+  else if (tab === 'awards') body = profileAwardsHTML(u);
   else if (tab === 'stats') body = profileStatsHTML(u);
   else if (tab === 'saved') body = profileSavedHTML(u);
   else body = profilePostsHTML(u, posts, own);
@@ -122,6 +124,19 @@ function profileReviewsHTML(u, revs, rating) {
       return '<article class="card review"><div class="review-top">' + avatar(b, 38) + '<div class="who"><strong>' + esc(b.name) + '</strong><span>' + fmtDate(r.at) + '</span></div>' + starsHTML(r.rating) + '</div><p>' + esc(r.text) + '</p></article>';
     }).join('') + '</div>';
 }
+function profileAwardsHTML(u) {
+  const list = achievementsFor(u);
+  const got = list.filter(a => a.got).length;
+  return '<div class="awards-head"><p class="small muted">Открыто ' + got + ' из ' + list.length + '. Достижения открываются автоматически за активность: публикации, работы, заказы, отзывы и общение.</p></div>' +
+    '<div class="awards-grid">' + list.map(a =>
+      '<div class="award' + (a.got ? ' got' : '') + '">' +
+        '<span class="award-ic">' + icon(a.icon) + '</span>' +
+        '<div class="award-text"><strong>' + esc(a.title) + '</strong><span>' + esc(a.desc) + '</span></div>' +
+        (a.got ? '<span class="award-mark">' + icon('check') + '</span>' : '') +
+      '</div>'
+    ).join('') + '</div>';
+}
+
 function plural(n, forms) {
   const n10 = n % 10, n100 = n % 100;
   if (n10 === 1 && n100 !== 11) return forms[0];
