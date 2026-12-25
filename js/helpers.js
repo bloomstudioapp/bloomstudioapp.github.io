@@ -220,11 +220,30 @@ function achievementsFor(u) {
   let topId = null, topN = 0;
   Object.keys(yl).forEach(k => { if (yl[k] > topN) { topN = yl[k]; topId = k; } });
   const topAuthor = topId === id && topN > 0;
+  let themeWinner = false;
+  try {
+    if (typeof currentTheme === 'function') {
+      const tv = state.themeVotes || [];
+      const cur = currentTheme();
+      for (let k = 1; k <= 8 && !themeWinner; k++) {
+        const wk = isoWeekInfo(new Date(cur.startsAt - k * 604800000));
+        const cnt = {};
+        tv.forEach(v => { if (v.themeKey === wk.key) cnt[v.postId] = (cnt[v.postId] || 0) + 1; });
+        let tp = null, tn = 0;
+        Object.keys(cnt).forEach(pid => { if (cnt[pid] > tn) { tn = cnt[pid]; tp = pid; } });
+        const post = tp && state.posts.find(p => p.id === tp);
+        if (post && post.userId === id) themeWinner = true;
+      }
+    }
+  } catch (e) { /* ignore */ }
+  const flags = u.flags || {};
+  const ownedPassports = (state.passports || []).filter(p => p.ownerId === id).length;
   return [
     { id: 'first-post', icon: 'sparkle', title: 'Первый автор', desc: 'Опубликовать первую работу в ленте', got: posts.length >= 1 },
     { id: 'debut', icon: 'image', title: 'Дебют в портфолио', desc: 'Добавить первую работу в портфолио', got: works.length >= 1 },
     { id: 'window', icon: 'bag', title: 'Открыта витрина', desc: 'Выставить товар или услугу', got: prods.length + servs.length >= 1 },
     { id: 'author-year', icon: 'award', title: 'Автор года', desc: 'Больше всего лайков на публикациях за текущий год', got: topAuthor },
+    { id: 'author-week', icon: 'star', title: 'Автор недели', desc: 'Победить в «Теме недели» по голосам', got: themeWinner },
     { id: 'popular', icon: 'users', title: 'Популярный автор', desc: '10 подписчиков', got: followers >= 10 },
     { id: 'loved', icon: 'heart', title: 'Любимец публики', desc: '50 лайков на публикациях', got: likesPosts >= 50 },
     { id: 'prolific', icon: 'layers', title: 'Мастер слова', desc: '10 публикаций в ленте', got: posts.length >= 10 },
@@ -233,7 +252,10 @@ function achievementsFor(u) {
     { id: 'seller', icon: 'check', title: 'Надёжный продавец', desc: '5 завершённых заказов', got: doneSeller >= 5 },
     { id: 'buyer', icon: 'tag', title: 'Постоянный покупатель', desc: '3 завершённых заказа', got: doneBuyer >= 3 },
     { id: 'reviewer', icon: 'comment', title: 'Эксперт', desc: 'Оставить 3 отзыва', got: reviewsLeft >= 3 },
-    { id: 'chatty', icon: 'chat', title: 'На связи', desc: '10 сообщений в чатах', got: msgs >= 10 }
+    { id: 'chatty', icon: 'chat', title: 'На связи', desc: '10 сообщений в чатах', got: msgs >= 10 },
+    { id: 'owl', icon: 'moon', title: 'Сова', desc: 'Заглянуть в Bloom Studio после полуночи', got: !!flags.owl, hidden: true },
+    { id: 'pioneer', icon: 'sparkle', title: 'Пионер', desc: 'Первым открыть новую рубрику Bloom Studio', got: !!flags.pioneer, hidden: true },
+    { id: 'collector', icon: 'award', title: 'Коллекционер паспортов', desc: 'Собрать 3 паспорта изделий', got: ownedPassports >= 3, hidden: true }
   ];
 }
 function achievementsCount(u) { return achievementsFor(u).filter(a => a.got).length; }
