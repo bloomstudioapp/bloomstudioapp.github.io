@@ -69,6 +69,11 @@ let localSeenStories = [];
 
 function applySnapshot(s) {
   const meId = state.currentUserId;
+  const _prevThreads = state.threads || [];
+  const _prevNotifs = state.notifications || [];
+  const _oldMsgIds = {}; _prevThreads.forEach(t => (t.messages || []).forEach(m => { _oldMsgIds[m.id] = 1; }));
+  const _oldNotifIds = {}; _prevNotifs.forEach(n => { _oldNotifIds[n.id] = 1; });
+  const _wasLive = !!(typeof Backend !== 'undefined' && Backend._liveReady);
   const follows = s.follows || [], saved = s.saved || [];
   const followingBy = groupBy(follows, 'follower_id');
   const savedBy = groupBy(saved, 'user_id');
@@ -141,6 +146,15 @@ function applySnapshot(s) {
   const gpm = groupBy(s.gift_pledges || [], 'wish_id');
   state.giftWishes = (s.gift_wishes || []).map(x => ({ id: x.id, userId: x.user_id, productId: x.product_id, note: x.note || '', at: Date.parse(x.created_at) || now, pledges: (gpm[x.id] || []).map(p => ({ id: p.id, userId: p.user_id, amount: p.amount || 0, at: Date.parse(p.created_at) || now })) }));
   state.themeVotes = (s.theme_votes || []).map(x => ({ id: x.id, themeKey: x.theme_key, postId: x.post_id, userId: x.user_id, at: Date.parse(x.created_at) || now }));
+  try { const _me = users.find(u => u.id === meId); if (_me) localStorage.setItem('bloom-me-cache', JSON.stringify(_me)); } catch (e) { /* ignore */ }
+  try {
+    if (_wasLive && meId) {
+      const _freshMsgs = [], _freshNotifs = [];
+      threads.forEach(t => { t.messages.forEach(m => { if (m.from !== meId && !_oldMsgIds[m.id]) _freshMsgs.push({ m: m, t: t }); }); });
+      notifications.forEach(n => { if (!n.read && n.userId === meId && !_oldNotifIds[n.id]) _freshNotifs.push(n); });
+      if (_freshMsgs.length || _freshNotifs.length) { if (typeof announceIncoming === 'function') announceIncoming(_freshMsgs, _freshNotifs); }
+    }
+  } catch (e) { /* ignore */ }
 }
 
 async function dataUrlToBlob(dataUrl) {
@@ -227,6 +241,7 @@ const Backend = {
       const session = res && res.data && res.data.session;
       if (session && session.user) {
         state.currentUserId = session.user.id;
+        try { const mc = localStorage.getItem('bloom-me-cache'); if (mc && !state.users.length) { const mu = JSON.parse(mc); if (mu && mu.id === session.user.id) state.users = [mu]; } } catch (e) { /* ignore */ }
         /* сохранённый вход: сразу открываем приложение, данные догружаем в фоне */
         if (ui.view === 'auth' && !ui.recovering) location.hash = '#/home';
         render();
@@ -311,6 +326,7 @@ const Backend = {
     if (errs.length === keys.length) throw new Error(errs[0]);
     this.lastError = errs.join('; ');
     applySnapshot(snap);
+    this._liveReady = true;
   },
 
   async refresh() {
@@ -323,6 +339,10 @@ const Backend = {
         this._pending = false;
         await this.loadSnapshot();
       } while (this._pending);
+      if (ui.view === 'messages' && ui.param && state.currentUserId) {
+        const _at = state.threads.find(x => x.id === ui.param);
+        if (_at && ((_at.unread || {})[state.currentUserId] || 0) > 0) { try { dbMarkThreadRead(ui.param); } catch (e) { /* ignore */ } }
+      }
       this.remoteError = '';
       if (state.currentUserId && ui.view !== 'auth') render();
     } catch (e) {
@@ -339,11 +359,24 @@ const Backend = {
       this.channel = ch.subscribe();
     } catch (e) { /* realtime недоступен — останутся ручные обновления после действий */ }
     this.subscribeTyping();
+    if (!this._poll) {
+      this._poll = setInterval(() => {
+        try { if (this.mode === 'supabase' && state.currentUserId && document.visibilityState === 'visible' && !this._busy) this.refresh(); } catch (e) { /* ignore */ }
+      }, 15000);
+    }
+    if (!this._visBound) {
+      this._visBound = true;
+      document.addEventListener('visibilitychange', () => {
+        try { if (document.visibilityState === 'visible' && state.currentUserId && this.mode === 'supabase' && !this._busy) this.refresh(); } catch (e) { /* ignore */ }
+      });
+    }
   },
   unsubscribe() {
     if (this.channel && this.client) { try { this.client.removeChannel(this.channel); } catch (e) { /* ignore */ } }
     this.channel = null;
     if (this._timer) { clearTimeout(this._timer); this._timer = null; }
+    if (this._poll) { clearInterval(this._poll); this._poll = null; }
+    this._liveReady = false;
     this.unsubscribeTyping();
   },
   scheduleReload() {
