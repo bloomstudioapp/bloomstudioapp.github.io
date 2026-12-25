@@ -183,15 +183,25 @@ create table if not exists public.messages (
   sender_id uuid not null references public.profiles(id) on delete cascade,
   text text not null default '',
   image_url text,
+  audio_url text,
+  audio_dur integer,
   ref_type text check (ref_type in ('product', 'service')),
   ref_id uuid,
   reply jsonb,
   created_at timestamptz not null default now(),
-  check (text <> '' or image_url is not null or ref_id is not null)
+  check (text <> '' or image_url is not null or audio_url is not null or ref_id is not null)
 );
 create index if not exists messages_conv_idx on public.messages (conversation_id, created_at);
 alter table public.messages replica identity full;
 alter table public.messages add column if not exists reply jsonb;
+alter table public.messages add column if not exists audio_url text;
+alter table public.messages add column if not exists audio_dur integer;
+do $$ declare c record; begin
+  for c in select conname from pg_constraint where conrelid = 'public.messages'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%image_url%' loop
+    execute 'alter table public.messages drop constraint ' || quote_ident(c.conname);
+  end loop;
+  alter table public.messages add constraint messages_content_check check (text <> '' or image_url is not null or audio_url is not null or ref_id is not null);
+end $$;
 
 create table if not exists public.conversation_reads (
   conversation_id uuid not null references public.conversations(id) on delete cascade,
