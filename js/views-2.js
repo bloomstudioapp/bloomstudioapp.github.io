@@ -105,6 +105,84 @@ function isNYSticker(text) {
   return EMOJI_NY.indexOf(e) !== -1 ? e : '';
 }
 function stickerText(emoji) { return STICKER_PREFIX + emoji + ']]'; }
+
+/* ---------- обои чата ---------- */
+const CHAT_WALLS = [
+  { id: 'default', label: 'Стандарт', bg: '' },
+  { id: 'paper', label: 'Бумага', bg: 'linear-gradient(135deg,#f7f1e8,#ecdfcf)' },
+  { id: 'rose', label: 'Розовый', bg: 'linear-gradient(135deg,#fde8ef,#f6d2e0)' },
+  { id: 'mint', label: 'Мята', bg: 'linear-gradient(135deg,#e4f4ec,#cde8dd)' },
+  { id: 'sky', label: 'Небо', bg: 'linear-gradient(135deg,#e8f1ff,#d3e2fb)' },
+  { id: 'sunset', label: 'Закат', bg: 'linear-gradient(135deg,#ffe6d2,#f6c5b3)' },
+  { id: 'night', label: 'Ночь', bg: 'linear-gradient(135deg,#1e2436,#131722)' },
+  { id: 'snow', label: 'Зима', bg: 'radial-gradient(circle at 20% 20%,#ffffff 0,#e8f1ff 35%,#d3e4fb 100%)' }
+];
+function chatWallsMap() {
+  try { const raw = localStorage.getItem('bloom-chat-walls-v1'); const m = raw ? JSON.parse(raw) : {}; return (m && typeof m === 'object') ? m : {}; } catch (e) { return {}; }
+}
+function getChatWall(threadId) {
+  if (!threadId) return null;
+  const w = chatWallsMap()[threadId];
+  return (w && w.type) ? w : null;
+}
+function setChatWall(threadId, wall) {
+  if (!threadId) return false;
+  try {
+    const m = chatWallsMap();
+    if (!wall) delete m[threadId]; else m[threadId] = wall;
+    localStorage.setItem('bloom-chat-walls-v1', JSON.stringify(m));
+    return true;
+  } catch (e) { toast('Не удалось сохранить обои: недостаточно места на устройстве.'); return false; }
+}
+function chatWallStyle(threadId) {
+  const w = getChatWall(threadId); if (!w) return '';
+  if (w.type === 'preset') {
+    const p = CHAT_WALLS.find(x => x.id === w.value);
+    return (p && p.bg) ? ('background:' + p.bg + ';') : '';
+  }
+  if (w.type === 'image' && w.value) {
+    const u = String(w.value).replace(/["'\\\n\r]/g, '');
+    return "background-image:linear-gradient(rgba(0,0,0,.16),rgba(0,0,0,.16)),url('" + u + "');background-size:cover;background-position:center;";
+  }
+  return '';
+}
+
+/* ---------- голосовые сообщения ---------- */
+const VNOTE_MASKS = [
+  { id: 'none', label: 'Без маски', emoji: '', size: 0, y: 240 },
+  { id: 'santa', label: '🎅', emoji: '🎅', size: 190, y: 250 },
+  { id: 'crown', label: '👑', emoji: '👑', size: 130, y: 100 },
+  { id: 'cool', label: '😎', emoji: '😎', size: 200, y: 235 },
+  { id: 'cat', label: '🐱', emoji: '🐱', size: 200, y: 235 },
+  { id: 'ghost', label: '👻', emoji: '👻', size: 200, y: 240 },
+  { id: 'clown', label: '🤡', emoji: '🤡', size: 200, y: 235 },
+  { id: 'snow', label: '❄️', emoji: '❄️', size: 150, y: 235 },
+  { id: 'ny', label: '🎄', emoji: '🎄', size: 200, y: 240 }
+];
+const VNOTE_FILTERS = [
+  { id: 'none', label: 'Обычный', css: 'none' },
+  { id: 'bw', label: 'Ч/Б', css: 'grayscale(1)' },
+  { id: 'sepia', label: 'Сепия', css: 'sepia(.85)' },
+  { id: 'warm', label: 'Тёплый', css: 'saturate(1.35) contrast(1.05)' },
+  { id: 'cool', label: 'Холодный', css: 'hue-rotate(180deg) saturate(1.15)' },
+  { id: 'bright', label: 'Яркий', css: 'brightness(1.12) saturate(1.25)' }
+];
+function voiceBars(seed, n) {
+  let h = 2166136261; const s = String(seed || 'voice');
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  const out = [];
+  for (let i = 0; i < (n || 28); i++) { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; out.push(20 + (Math.abs(h) % 80)); }
+  return out;
+}
+function voiceMsgHTML(m, t) {
+  const dur = m.audioDur || 0;
+  const bars = voiceBars(m.id || m.audio || 'v', 28).map(h => '<i style="height:' + h + '%"></i>').join('');
+  return '<div class="bubble media voice-bubble"><button class="voice-play" type="button" data-action="voice-toggle" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Воспроизвести голосовое сообщение, ' + fmtDur(dur) + '"><span class="vp-ic">' + icon('play') + '</span><span class="vp-bars" aria-hidden="true">' + bars + '</span><span class="vp-dur">' + fmtDur(dur) + '</span></button></div>';
+}
+function circleVideoHTML(m, t) {
+  const dur = m.videoDur || 0;
+  return '<button class="circle-msg' + (ui.playingCircle === m.id ? ' playing' : '') + '" type="button" data-action="circle-toggle" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Видеосообщение, ' + fmtDur(dur) + '"><video src="' + esc(m.video) + '" playsinline preload="metadata"></video><span class="cv-play" aria-hidden="true">' + icon('play') + '</span><span class="cv-pause" aria-hidden="true">' + icon('pause') + '</span><span class="cv-dur">' + fmtDur(dur) + '</span></button>';
+}
 function emojiPanelHTML() {
   if (!ui.emojiOpen) return '';
   const tab = ui.emojiTab === 'ny' ? 'ny' : 'smile';
@@ -125,7 +203,7 @@ function threadItemHTML(t) {
   const me = viewer(), peer = threadPeer(t), m = lastMsg(t);
   const un = (t.unread || {})[me.id] || 0;
   let prev = 'Нет сообщений';
-  if (m) prev = (m.audio ? 'Голосовое сообщение' : (m.image ? 'Фото' : (isNYSticker(m.text) ? m.text : (m.text || 'Вложение'))));
+  if (m) prev = (m.video ? 'Видеосообщение' : (m.audio ? 'Голосовое сообщение' : (m.image ? 'Фото' : (isNYSticker(m.text) ? m.text : (m.text || 'Вложение')))));
   if (m && m.from === me.id) prev = 'Вы: ' + prev;
   return '<a class="thread' + (ui.param === t.id ? ' active' : '') + '" href="#/messages/' + t.id + '" data-nav="messages/' + t.id + '"' + (ui.param === t.id ? ' aria-current="page"' : '') + '>' +
     avatar(peer, 44) +
@@ -136,11 +214,23 @@ function threadItemHTML(t) {
 function chatAttachHTML() {
   let out = '';
   if (ui.rec) {
-    const sec = Math.max(0, Math.round((Date.now() - ui.rec.startedAt) / 1000));
-    out += '<div class="attach-chip rec-chip" role="status"><span class="rec-dot" aria-hidden="true"></span><span>Идёт запись… <b id="rec-time">' + fmtDur(sec) + '</b></span><button type="button" data-action="msg-rec-stop" aria-label="Остановить и прикрепить запись">' + icon('check') + '</button><button type="button" data-action="msg-rec-cancel" aria-label="Отменить запись">' + icon('close') + '</button></div>';
-  }
-  if (ui.voice) {
-    out += '<div class="attach-chip voice-chip"><audio controls preload="metadata" src="' + esc(ui.voice.data) + '"></audio><span>Голосовое · ' + fmtDur(ui.voice.dur || 0) + '</span><button type="button" data-action="msg-drop-voice" aria-label="Убрать голосовое сообщение">' + icon('close') + '</button></div>';
+    const r = ui.rec;
+    const elapsed = Math.max(0, (r.elapsedBefore || 0) + (r.paused ? 0 : (Date.now() - (r.startedAt || Date.now()))));
+    const sec = Math.floor(elapsed / 1000);
+    const hint = r.cancelIntent ? 'Отпустите для отмены' : (r.locked ? (r.paused ? 'Запись на паузе' : 'Идёт запись… можно поставить паузу или отправить') : 'Отпустите — отправить · сдвиньте влево — отмена');
+    out += '<div class="rec-bar' + (r.cancelIntent ? ' cancel' : '') + (r.paused ? ' paused' : '') + '" role="status">' +
+      '<span class="rec-dot" aria-hidden="true"></span>' +
+      '<b id="rec-time" class="rec-time">' + fmtDur(sec) + '</b>' +
+      '<span class="rec-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>' +
+      '<span class="rec-hint" id="rec-hint">' + esc(hint) + '</span>' +
+      '<span class="rec-actions">' +
+        '<button type="button" class="rec-btn" data-action="msg-rec-pause" aria-label="' + (r.paused ? 'Продолжить запись' : 'Пауза') + '" title="' + (r.paused ? 'Продолжить' : 'Пауза') + '">' + icon(r.paused ? 'play' : 'pause') + '</button>' +
+        '<button type="button" class="rec-btn" data-action="msg-rec-cancel" aria-label="Отменить запись" title="Отменить">' + icon('trash') + '</button>' +
+        '<button type="button" class="rec-btn send" data-action="msg-rec-stop" aria-label="Отправить голосовое" title="Отправить">' + icon('send') + '</button>' +
+      '</span>' +
+    '</div>';
+  } else if (ui.voice) {
+    out += '<div class="attach-chip voice-chip"><span>Голосовое · ' + fmtDur(ui.voice.dur || 0) + '</span><button type="button" data-action="msg-drop-voice" aria-label="Убрать голосовое сообщение">' + icon('close') + '</button></div>';
   }
   if (ui.attach) {
     out += '<div class="attach-chip"><img src="' + ui.attach + '" alt="Прикреплённое фото"><span>Фото прикреплено</span><button type="button" data-action="msg-drop-attach" aria-label="Убрать фото">' + icon('close') + '</button></div>';
@@ -218,6 +308,7 @@ function msgHTML(m, t) {
       inner += '<button class="ref" type="button" data-action="open-ref" data-kind="' + m.ref.type + '" data-id="' + it.id + '"><img src="' + imgSrc(img) + '" alt=""><span class="rt"><strong>' + esc(it.title) + '</strong><span>' + price + '</span></span></button>';
     }
   }
+  if (m.video) inner += circleVideoHTML(m, t);
   if (m.image) {
     if (state.settings.eco && !m.revealed) {
       inner += '<button class="reveal" type="button" data-action="msg-reveal" data-id="' + m.id + '">' + icon('image') + '<span>Фото скрыто</span><span class="tiny">Нажмите, чтобы показать</span></button>';
@@ -225,9 +316,7 @@ function msgHTML(m, t) {
       inner += '<button class="bubble media photo-msg" type="button" data-action="open-photo" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Открыть фото и сохранить себе"><img src="' + esc(m.image) + '" alt="Фото в переписке"><span class="photo-hint">' + icon('eye') + '</span></button>';
     }
   }
-  if (m.audio) {
-    inner += '<span class="bubble media voice"><audio controls preload="metadata" src="' + esc(m.audio) + '"></audio><span class="voice-dur">Голосовое · ' + fmtDur(m.audioDur || 0) + '</span></span>';
-  }
+  if (m.audio) inner += voiceMsgHTML(m, t);
   const st = isNYSticker(m.text);
   if (st) inner += '<span class="bubble sticker" role="img" aria-label="Новогодний стикер">' + esc(st) + '</span>';
   else if (m.text) inner += '<span class="bubble">' + highlightText(m.text, q) + '</span>';
@@ -262,6 +351,7 @@ function chatPaneHTML(t) {
     banner = '<div class="chat-banner" role="status">' + icon('cloud') + '<span>В очереди: ' + qCount + '. Нажмите «Отправить сейчас», чтобы доставить.</span><button class="btn sm dark" type="button" data-action="flush-queue">Отправить сейчас</button></div>';
   }
   const draft = (state.drafts || {})[t.id] || '';
+  const wallStyle = (typeof chatWallStyle === 'function') ? chatWallStyle(t.id) : '';
   return '<section class="chat" aria-label="Диалог с ' + esc(peer.name) + '">' +
     '<div class="chat-head">' +
       '<button class="icon-btn plain chat-back" type="button" data-nav="messages" aria-label="К списку диалогов">' + icon('arrow-left') + '</button>' +
@@ -271,16 +361,18 @@ function chatPaneHTML(t) {
         '<label class="switch" title="Не загружать фото автоматически"><input type="checkbox" role="switch" data-setting="eco" ' + (state.settings.eco ? 'checked' : '') + ' aria-label="Экономный режим"><span class="track"></span>Экономный режим</label>' +
         '<label class="switch" title="Проверить поведение при отсутствии сети"><input type="checkbox" role="switch" data-setting="offline" ' + (offline ? 'checked' : '') + ' aria-label="Нет сети (демо)"><span class="track"></span>Нет сети</label>' +
       '</div>' +
+      '<button class="icon-btn plain" type="button" data-action="open-chat-theme" aria-label="Обои чата" title="Обои чата">' + icon('image') + '</button>' +
       '<button class="icon-btn plain" type="button" data-nav="profile/' + peer.id + '" aria-label="Открыть профиль: ' + esc(peer.name) + '" title="Профиль">' + icon('user') + '</button>' +
     '</div>' +
     banner +
-    '<div class="chat-scroll" id="chat-scroll">' + (t.messages.length ? list : '<div class="chat-empty">' + icon('chat') + '<strong>Начните разговор</strong><span>Напишите автору первым — сообщение появится здесь.</span></div>') + '</div>' +
+    '<div class="chat-scroll' + (wallStyle ? ' has-wall' : '') + '" id="chat-scroll"' + (wallStyle ? ' style="' + wallStyle + '"' : '') + '>' + (t.messages.length ? list : '<div class="chat-empty">' + icon('chat') + '<strong>Начните разговор</strong><span>Напишите автору первым — сообщение появится здесь.</span></div>') + '</div>' +
     '<div id="chat-attach">' + chatAttachHTML() + '</div>' +
     '<div id="chat-emoji-slot">' + emojiPanelHTML() + '</div>' +
     '<form class="composer-bar" data-form="message" data-thread="' + t.id + '">' +
       '<button class="icon-btn plain emoji-btn' + (ui.emojiOpen ? ' active' : '') + '" type="button" data-action="msg-emoji" aria-label="Смайлики и стикеры" aria-expanded="' + (ui.emojiOpen ? 'true' : 'false') + '" title="Смайлики и стикеры">' + icon('smile') + '</button>' +
       '<label class="icon-btn plain" title="Прикрепить фото"><input class="sr" type="file" accept="image/*" data-upload="msg" aria-label="Прикрепить фото"><span aria-hidden="true">' + icon('camera') + '</span></label>' +
-      '<button class="icon-btn plain mic-btn' + (ui.rec ? ' rec' : '') + '" type="button" data-action="msg-record" aria-label="' + (ui.rec ? 'Остановить запись' : 'Записать голосовое сообщение') + '" title="' + (ui.rec ? 'Остановить запись' : 'Голосовое сообщение') + '">' + icon(ui.rec ? 'square' : 'mic') + '</button>' +
+      '<button class="icon-btn plain video-note-btn" type="button" data-action="open-video-note" aria-label="Записать видеосообщение (кружок)" title="Видеосообщение">' + icon('video') + '</button>' +
+      '<button class="icon-btn plain mic-btn' + (ui.rec ? ' rec' : '') + '" type="button" data-action="msg-record" aria-label="Записать голосовое сообщение" aria-pressed="' + (ui.rec ? 'true' : 'false') + '" title="Удерживайте — голосовое">' + icon(ui.rec ? 'square' : 'mic') + '</button>' +
       '<textarea id="msg-input" rows="1" placeholder="Сообщение…" aria-label="Текст сообщения" maxlength="2000">' + esc(draft) + '</textarea>' +
       '<button class="send" type="submit" aria-label="Отправить сообщение">' + icon('send') + '</button>' +
     '</form>' +
