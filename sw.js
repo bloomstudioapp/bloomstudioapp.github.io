@@ -1,6 +1,6 @@
-/* Bloom Studio — service worker: офлайн-оболочка сайта.
-   Кэширует только файлы своего origin; запросы к Supabase идут только через сеть. */
-const CACHE = 'bloom-studio-shell-v14';
+﻿/* Bloom Studio вЂ” service worker: РѕС„Р»Р°Р№РЅ-РѕР±РѕР»РѕС‡РєР° СЃР°Р№С‚Р°.
+   РљСЌС€РёСЂСѓРµС‚ С‚РѕР»СЊРєРѕ С„Р°Р№Р»С‹ СЃРІРѕРµРіРѕ origin; Р·Р°РїСЂРѕСЃС‹ Рє Supabase РёРґСѓС‚ С‚РѕР»СЊРєРѕ С‡РµСЂРµР· СЃРµС‚СЊ. */
+const CACHE = 'bloom-studio-shell-v15';
 const SHELL = [
   './',
   './index.html',
@@ -45,9 +45,9 @@ self.addEventListener('fetch', function (event) {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // Supabase API, Storage, Realtime — только сеть
+  if (url.origin !== self.location.origin) return; // Supabase API, Storage, Realtime вЂ” С‚РѕР»СЊРєРѕ СЃРµС‚СЊ
 
-  // Сначала сеть (с обходом HTTP-кэша), при отсутствии связи — кэш: обновления сайта приходят сразу
+  // РЎРЅР°С‡Р°Р»Р° СЃРµС‚СЊ (СЃ РѕР±С…РѕРґРѕРј HTTP-РєСЌС€Р°), РїСЂРё РѕС‚СЃСѓС‚СЃС‚РІРёРё СЃРІСЏР·Рё вЂ” РєСЌС€: РѕР±РЅРѕРІР»РµРЅРёСЏ СЃР°Р№С‚Р° РїСЂРёС…РѕРґСЏС‚ СЃСЂР°Р·Сѓ
   event.respondWith(
     fetch(new Request(req.url, { method: 'GET', cache: 'no-cache', credentials: 'same-origin' })).then(function (res) {
       if (res && res.ok && res.type === 'basic') {
@@ -65,7 +65,7 @@ self.addEventListener('fetch', function (event) {
   );
 });
 
-/* Web Push: уведомления приходят, даже когда приложение закрыто */
+/* Web Push: СѓРІРµРґРѕРјР»РµРЅРёСЏ РїСЂРёС…РѕРґСЏС‚, РґР°Р¶Рµ РєРѕРіРґР° РїСЂРёР»РѕР¶РµРЅРёРµ Р·Р°РєСЂС‹С‚Рѕ */
 self.addEventListener('push', function (event) {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = { title: 'Bloom Studio', body: event.data ? event.data.text() : '' }; }
@@ -95,3 +95,4 @@ self.addEventListener('notificationclick', function (event) {
     if (self.clients.openWindow) return self.clients.openWindow(target);
   })());
 });
+
