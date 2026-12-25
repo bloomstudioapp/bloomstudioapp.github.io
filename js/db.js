@@ -279,6 +279,7 @@ const Backend = {
     }
     this.subscribe();
     if (typeof syncPushAfterLogin === 'function') { try { syncPushAfterLogin(); } catch (e) { /* ignore */ } }
+    if (typeof maybeShowNotifPrompt === 'function') { setTimeout(function () { try { maybeShowNotifPrompt(); } catch (e) { /* ignore */ } }, 1200); }
   },
 
   async loadSnapshot() {
