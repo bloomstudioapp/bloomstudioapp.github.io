@@ -19,10 +19,14 @@ function settingsView() {
           '<p class="hint">Тема «Как в системе» следует настройке устройства и переключается автоматически.</p>' +
           '<div class="set-row"><span>Экономный режим — не загружать фото в чате автоматически</span>' +
             '<label class="switch"><input type="checkbox" role="switch" data-setting="eco" ' + (state.settings.eco ? 'checked' : '') + ' aria-label="Экономный режим"><span class="track"></span></label></div>' +
+          '<div class="set-row"><span>Новогоднее оформление — гирлянда, снег и праздничное настроение</span>' +
+            '<label class="switch"><input type="checkbox" role="switch" data-setting="newyear" ' + (typeof newYearOn === 'function' && newYearOn() ? 'checked' : '') + ' aria-label="Новогоднее оформление"><span class="track"></span></label></div>' +
         '</section>' +
         '<section class="card settings-card"><h2>' + icon('bell') + 'Уведомления</h2>' +
           notifRows.map(([k, l]) => '<div class="set-row"><span>' + l + '</span><label class="switch"><input type="checkbox" role="switch" data-setting="notif.' + k + '" ' + (notifAllowed(k) ? 'checked' : '') + ' aria-label="' + l + '"><span class="track"></span></label></div>').join('') +
-          '<p class="hint">Настройки уведомлений действуют на этом устройстве. История — в разделе «Уведомления».</p>' +
+          '<div class="set-row"><span>Всплывающие уведомления браузера о новых сообщениях</span>' +
+            '<label class="switch"><input type="checkbox" role="switch" data-setting="browserNotif" ' + ((typeof Notification !== 'undefined' && Notification.permission === 'granted') && state.settings.browserNotif !== false ? 'checked' : '') + ' aria-label="Уведомления браузера"><span class="track"></span></label></div>' +
+          '<p class="hint">Настройки уведомлений действуют на этом устройстве. При включении браузер попросит разрешение на всплывающие уведомления. История — в разделе «Уведомления».</p>' +
         '</section>' +
         '<section class="card settings-card"><h2>' + icon('user') + 'Аккаунт</h2>' +
           '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">' + avatar(me, 44) + '<div style="line-height:1.3;min-width:0"><strong style="display:block;font-size:14.5px">' + esc(me.name) + '</strong><span class="small muted">@' + esc(me.handle) + ' · ' + (isDemo ? 'демо-режим' : 'облако Supabase') + '</span></div></div>' +
