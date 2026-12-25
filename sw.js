@@ -1,6 +1,6 @@
 /* Bloom Studio — service worker: офлайн-оболочка сайта.
    Кэширует только файлы своего origin; запросы к Supabase идут только через сеть. */
-const CACHE = 'bloom-studio-shell-v10';
+const CACHE = 'bloom-studio-shell-v11';
 const SHELL = [
   './',
   './index.html',
@@ -25,7 +25,11 @@ const SHELL = [
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
-    caches.open(CACHE).then(function (cache) { return cache.addAll(SHELL); }).then(function () { return self.skipWaiting(); })
+    caches.open(CACHE).then(function (cache) {
+      return Promise.all(SHELL.map(function (u) {
+        return fetch(new Request(u, { cache: 'no-cache' })).then(function (res) { if (res && res.ok) return cache.put(u, res); }).catch(function () { /* ignore */ });
+      }));
+    }).then(function () { return self.skipWaiting(); })
   );
 });
 
@@ -43,20 +47,20 @@ self.addEventListener('fetch', function (event) {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // Supabase API, Storage, Realtime — только сеть
 
+  // Сначала сеть (с обходом HTTP-кэша), при отсутствии связи — кэш: обновления сайта приходят сразу
   event.respondWith(
-    caches.match(req).then(function (hit) {
-      const net = fetch(req).then(function (res) {
-        if (res && res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(CACHE).then(function (cache) { cache.put(req, copy); });
-        }
-        return res;
-      }).catch(function () {
+    fetch(new Request(req.url, { method: 'GET', cache: 'no-cache', credentials: 'same-origin' })).then(function (res) {
+      if (res && res.ok && res.type === 'basic') {
+        const copy = res.clone();
+        caches.open(CACHE).then(function (cache) { cache.put(req, copy); });
+      }
+      return res;
+    }).catch(function () {
+      return caches.match(req).then(function (hit) {
         if (hit) return hit;
         if (req.mode === 'navigate') return caches.match('./index.html');
         return Response.error();
       });
-      return hit || net;
     })
   );
 });
