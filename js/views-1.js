@@ -121,7 +121,9 @@ function authView() {
   const errNote = Backend.remoteError ? '<p class="form-error show" role="alert">' + esc(Backend.remoteError) + '</p>' : '';
 
   return '' +
-    '<div class="auth-wrap">' +
+    '<div class="auth-stage">' +
+      '<div class="auth-bg" aria-hidden="true"><span class="b1"></span><span class="b2"></span><span class="b3"></span><span class="b4"></span></div>' +
+      '<div class="auth-wrap">' +
       '<div class="auth-side">' +
         '<a class="brand" href="#/auth"><span class="logo-mark">B.</span><span class="brand-text"><strong>Bloom Studio</strong><span>творческая платформа</span></span></a>' +
         '<div class="auth-hero"><h1>Твори.<br>Делись.<br><em>Развивайся.</em></h1><p>Единое пространство для творчества, общения, портфолио и дела — от первой работы до собственного заказа.</p></div>' +
@@ -140,6 +142,7 @@ function authView() {
         (!isRec ? '<p class="auth-alt">' + (isReg ? 'Уже есть аккаунт?' : 'Впервые здесь?') + ' <button class="link" type="button" data-action="auth-mode" data-mode="' + (isReg ? 'login' : 'register') + '">' + (isReg ? 'Войти' : 'Создать аккаунт') + '</button></p>' : '') +
         extra +
       '</div></div>' +
+      '</div>' +
     '</div>';
 }
 
