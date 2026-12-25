@@ -196,7 +196,7 @@ function msgHTML(m, t) {
     if (state.settings.eco && !m.revealed) {
       inner += '<button class="reveal" type="button" data-action="msg-reveal" data-id="' + m.id + '">' + icon('image') + '<span>Фото скрыто</span><span class="tiny">Нажмите, чтобы показать</span></button>';
     } else {
-      inner += '<span class="bubble media"><img src="' + esc(m.image) + '" alt="Фото в переписке"></span>';
+      inner += '<button class="bubble media photo-msg" type="button" data-action="open-photo" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Открыть фото и сохранить себе"><img src="' + esc(m.image) + '" alt="Фото в переписке"><span class="photo-hint">' + icon('eye') + '</span></button>';
     }
   }
   if (m.audio) {
