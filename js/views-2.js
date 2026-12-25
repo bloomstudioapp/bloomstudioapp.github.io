@@ -1,0 +1,270 @@
+/* Bloom Studio — views part 2: shop, orders, messages */
+'use strict';
+
+function shopView() {
+  const me = viewer();
+  const tabs = [['products', 'Товары'], ['services', 'Услуги'], ['orders', 'Мои заказы']];
+  const tab = ui.shopTab || 'products';
+  let body = '';
+  if (tab === 'orders') {
+    body = ordersListHTML();
+  } else {
+    const cats = SHOP_CATS;
+    let cards;
+    if (tab === 'services') {
+      cards = state.services.map(serviceCardHTML).join('');
+    } else {
+      const list = state.products.filter(p => ui.shopCat === 'Все' || p.category === ui.shopCat);
+      cards = list.length ? '<div class="prod-grid">' + list.map(productCardHTML).join('') + '</div>' : emptyBlock('В этой категории пока пусто', 'Выберите другую категорию или загляните в «Все».');
+    }
+    body = '<div class="chips" style="margin-bottom:16px">' + cats.map(c => '<button class="chip' + (ui.shopCat === c ? ' active' : '') + '" type="button" data-action="shop-cat" data-cat="' + esc(c) + '" aria-pressed="' + (ui.shopCat === c) + '">' + esc(c) + '</button>').join('') + '</div>' +
+      (tab === 'services' ? '<div class="prod-grid">' + cards + '</div>' : cards);
+  }
+  return '' +
+    '<div class="container">' +
+      '<div class="page-head"><div><h1>Магазин</h1><p class="sub">Работы авторов, услуги и ваши заказы. Оплата и доставка обсуждаются напрямую с автором.</p></div>' +
+      '<button class="btn ghost" type="button" data-action="quick-create" data-tab="product">' + icon('plus') + 'Продать работу</button></div>' +
+      '<div class="seg" role="tablist" aria-label="Разделы магазина" style="margin-bottom:18px">' + tabs.map(([v, l]) => {
+        const cnt = v === 'orders' ? state.orders.filter(o => o.buyerId === me.id || o.sellerId === me.id).length : 0;
+        return '<button class="seg-btn' + (tab === v ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (tab === v) + '" data-action="shop-tab" data-tab="' + v + '">' + l + (cnt ? '<span class="cnt">' + cnt + '</span>' : '') + '</button>';
+      }).join('') + '</div>' +
+      body +
+    '</div>';
+}
+
+function ordersListHTML() {
+  const me = viewer();
+  const list = state.orders.filter(o => o.buyerId === me.id || o.sellerId === me.id).sort((a, b) => b.at - a.at);
+  if (!list.length) return '<div class="empty"><strong>Заказов пока нет</strong>Оформите заказ в магазине или дождитесь заявки на вашу услугу.<br><a class="btn primary sm" href="#/shop" data-nav="shop">Перейти в магазин</a></div>';
+  return '<div class="orders">' + list.map(orderCardHTML).join('') + '</div>';
+}
+
+function orderCardHTML(o) {
+  const me = viewer();
+  const seller = o.sellerId === me.id;
+  const other = userById(seller ? o.buyerId : o.sellerId);
+  const idx = STATUS_STEPS.indexOf(o.status);
+  const stepsHtml = o.status === 'declined' ? '' :
+    '<div class="steps" aria-label="Статус заказа">' + STATUS_STEPS.map((st, i) =>
+      '<div class="step' + (idx >= i ? ' done' : '') + '"><span class="dot">' + (idx >= i ? icon('check') : '') + '</span><span class="lbl">' + STATUS_LABEL[st] + '</span></div>'
+    ).join('') + '</div>';
+
+  let actions = '';
+  if (seller && o.status === 'new') {
+    actions += '<button class="btn primary sm" type="button" data-action="order-accept" data-id="' + o.id + '">Принять заказ</button>' +
+      '<button class="btn danger sm" type="button" data-action="order-decline" data-id="' + o.id + '">Отклонить</button>';
+  }
+  if (seller && o.status === 'accepted') actions += '<button class="btn primary sm" type="button" data-action="order-done" data-id="' + o.id + '">Отметить выполненным</button>';
+  if (!seller && o.status === 'done') actions += '<button class="btn primary sm" type="button" data-action="order-complete" data-id="' + o.id + '">Подтвердить получение</button>';
+  if (seller && o.status === 'done' && Backend.mode === 'demo') actions += '<button class="btn ghost sm" type="button" data-action="order-demo-confirm" data-id="' + o.id + '">Покупатель подтвердил (демо)</button>';
+  if (o.status !== 'declined' && o.status !== 'completed') actions += '<button class="btn soft sm" type="button" data-action="order-chat" data-id="' + o.id + '">' + icon('chat') + 'Открыть чат</button>';
+
+  let review = '';
+  if (o.status === 'completed' && !seller) {
+    const rev = state.reviews.find(r => r.orderId === o.id);
+    if (rev) {
+      review = '<div class="review-done"><span class="small muted">Ваш отзыв</span>' + starsHTML(rev.rating) + '<p>' + esc(rev.text) + '</p></div>';
+    } else if (ui.reviewOrder === o.id) {
+      const rateBtns = [1, 2, 3, 4, 5].map(n =>
+        '<button type="button" class="' + (ui.ratingSel >= n ? 'on' : '') + '" data-action="rate" data-v="' + n + '" aria-pressed="' + (ui.ratingSel === n) + '" aria-label="Оценка ' + n + ' из 5">' + icon('star') + '</button>'
+      ).join('');
+      review = '<form class="review-box" data-form="review" data-id="' + o.id + '" novalidate>' +
+        '<div class="field"><span class="lbl">Ваша оценка</span><div class="rate-input" role="group" aria-label="Оценка от 1 до 5">' + rateBtns + '</div></div>' +
+        '<div class="field"><label for="rev-text">Комментарий</label><textarea id="rev-text" placeholder="Что понравилось, что можно улучшить?"></textarea></div>' +
+        '<p class="form-error" id="review-error" role="alert"></p>' +
+        '<div class="form-actions"><button class="btn primary sm" type="submit">Опубликовать отзыв</button><button class="btn ghost sm" type="button" data-action="order-review-cancel">Отмена</button></div>' +
+        '</form>';
+    } else {
+      review = '<div class="order-actions"><button class="btn primary sm" type="button" data-action="order-review-open" data-id="' + o.id + '">' + icon('star') + 'Оставить отзыв</button><span class="small muted">Отзыв появится в профиле продавца.</span></div>';
+    }
+  }
+
+  return '<article class="card order-card" id="order-' + o.id + '" data-order="' + o.id + '">' +
+    '<div class="order-top"><span class="status st-' + o.status + '">' + STATUS_LABEL[o.status] + '</span>' +
+      '<span class="chip">' + (seller ? 'Вы продавец' : 'Вы покупатель') + '</span>' +
+      '<span class="num">№ ' + o.id.replace(/^o_/, '').slice(0, 6).toUpperCase() + ' · ' + fmtDate(o.at) + '</span></div>' +
+    '<h3>' + esc(o.title) + '</h3>' +
+    '<div class="order-meta"><span>Сумма: <b>' + money(o.price) + '</b></span><span>' + (seller ? 'Покупатель' : 'Продавец') + ': <b>' + esc(other.name) + '</b></span><span>Тип: ' + (o.kind === 'service' ? 'услуга' : 'товар') + '</span></div>' +
+    stepsHtml +
+    review +
+    '<div class="order-actions">' + actions + '</div>' +
+    '</article>';
+}
+
+/* ---------- messages ---------- */
+function threadItemHTML(t) {
+  const me = viewer(), peer = threadPeer(t), m = lastMsg(t);
+  const un = (t.unread || {})[me.id] || 0;
+  let prev = 'Нет сообщений';
+  if (m) prev = (m.image ? 'Фото' : (m.text || 'Вложение'));
+  if (m && m.from === me.id) prev = 'Вы: ' + prev;
+  return '<a class="thread' + (ui.param === t.id ? ' active' : '') + '" href="#/messages/' + t.id + '" data-nav="messages/' + t.id + '"' + (ui.param === t.id ? ' aria-current="page"' : '') + '>' +
+    avatar(peer, 44) +
+    '<span class="who"><strong>' + esc(peer.name) + (un ? '<span class="badge">' + un + '</span>' : '') + '<time>' + (m ? timeAgo(m.at) : '') + '</time></strong>' +
+    '<span class="prev' + (un ? ' unread' : '') + '">' + esc(prev) + '</span></span></a>';
+}
+
+function chatAttachHTML() {
+  let out = '';
+  if (ui.attach) {
+    out += '<div class="attach-chip"><img src="' + ui.attach + '" alt="Прикреплённое фото"><span>Фото прикреплено</span><button type="button" data-action="msg-drop-attach" aria-label="Убрать фото">' + icon('close') + '</button></div>';
+  }
+  const ref = ui.msgRef;
+  if (ref) {
+    const it = ref.type === 'product' ? state.products.find(p => p.id === ref.id) : ref.type === 'service' ? state.services.find(s => s.id === ref.id) : null;
+    if (it) out += '<div class="attach-chip"><span>Вложение: ' + esc(it.title) + '</span><button type="button" data-action="msg-drop-ref" aria-label="Убрать вложение">' + icon('close') + '</button></div>';
+  }
+  if (ui.replyTo) {
+    const rt = String(ui.replyTo.text || '');
+    out += '<div class="reply-chip"><b>Ответ для ' + esc(ui.replyTo.name) + '</b><span class="rc-text">' + esc(rt.slice(0, 70) + (rt.length > 70 ? '…' : '')) + '</span><button type="button" data-action="msg-drop-reply" aria-label="Убрать ответ">' + icon('close') + '</button></div>';
+  }
+  return out;
+}
+
+function highlightText(text, q) {
+  const src = String(text || '');
+  if (!q) return esc(src);
+  const low = src.toLowerCase(), ql = q.toLowerCase();
+  if (!ql) return esc(src);
+  let out = '', i = 0, at;
+  while ((at = low.indexOf(ql, i)) !== -1) {
+    out += esc(src.slice(i, at)) + '<mark>' + esc(src.slice(at, at + ql.length)) + '</mark>';
+    i = at + ql.length;
+  }
+  return out + esc(src.slice(i));
+}
+function snippetHTML(text, q) {
+  const src = String(text || ''), low = src.toLowerCase(), ql = String(q || '').toLowerCase();
+  const at = ql ? low.indexOf(ql) : -1;
+  if (at < 0) return highlightText(src.slice(0, 90) + (src.length > 90 ? '…' : ''), q);
+  const start = Math.max(0, at - 32), end = Math.min(src.length, at + ql.length + 48);
+  return (start > 0 ? '…' : '') + highlightText(src.slice(start, end), q) + (end < src.length ? '…' : '');
+}
+function threadListHTML() {
+  const me = meUser();
+  const threads = state.threads.filter(t => t.participants.includes(me.id)).sort((a, b) => lastAt(b) - lastAt(a));
+  if (!threads.length) return '<p class="empty" style="margin:8px">Диалогов пока нет. Напишите автору из его профиля или карточки товара.</p>';
+  return threads.map(threadItemHTML).join('');
+}
+function msgSearchResultsHTML() {
+  const me = meUser(), q = (ui.msgQuery || '').trim().toLowerCase();
+  if (!q) return threadListHTML();
+  const rows = [];
+  state.threads.filter(t => t.participants.includes(me.id)).forEach(t => {
+    const peer = threadPeer(t);
+    t.messages.forEach(m => {
+      if (m.text && m.text.toLowerCase().indexOf(q) !== -1) rows.push({ t: t, peer: peer, m: m });
+    });
+  });
+  rows.sort((a, b) => b.m.at - a.m.at);
+  if (!rows.length) return '<p class="empty" style="margin:8px">Ничего не найдено. Попробуйте другое слово.</p>';
+  return '<div class="search-results" role="list" aria-label="Результаты поиска по сообщениям">' + rows.slice(0, 40).map(r =>
+    '<button class="sr-item" type="button" role="listitem" data-action="msg-jump" data-thread="' + r.t.id + '" data-msg="' + r.m.id + '" aria-label="Открыть сообщение от ' + esc(r.peer.name) + '">' + avatar(r.peer, 36) +
+    '<span class="who"><strong>' + esc(r.peer.name) + '<time>' + fmtDate(r.m.at) + '</time></strong><span class="snippet">' + snippetHTML(r.m.text, q) + '</span></span></button>'
+  ).join('') + '</div>';
+}
+
+function msgHTML(m, t) {
+  const me = viewer(), own = m.from === me.id;
+  const q = (ui.msgQuery || '').trim();
+  const hit = !!(q && m.text && m.text.toLowerCase().indexOf(q.toLowerCase()) !== -1);
+  let inner = '';
+  const cls = 'msg' + (own ? ' own' : '') + (hit ? ' flash' : '');
+  if (m.reply) {
+    const rText = String(m.reply.text || '');
+    inner += '<button class="reply-quote" type="button" data-action="msg-jump" data-thread="' + t.id + '" data-msg="' + esc(m.reply.id) + '" aria-label="Перейти к сообщению, на которое отвечают"><b>' + esc(m.reply.name || 'Автор') + '</b><span>' + esc(rText.slice(0, 80) + (rText.length > 80 ? '…' : '')) + '</span></button>';
+  }
+  if (m.ref) {
+    const it = m.ref.type === 'product' ? state.products.find(p => p.id === m.ref.id) : m.ref.type === 'service' ? state.services.find(s => s.id === m.ref.id) : null;
+    if (it) {
+      const img = it.image || (it.examples && it.examples[0]) || '';
+      const price = m.ref.type === 'product' ? money(it.price) : rangeText(it.priceFrom, it.priceTo);
+      inner += '<button class="ref" type="button" data-action="open-ref" data-kind="' + m.ref.type + '" data-id="' + it.id + '"><img src="' + imgSrc(img) + '" alt=""><span class="rt"><strong>' + esc(it.title) + '</strong><span>' + price + '</span></span></button>';
+    }
+  }
+  if (m.image) {
+    if (state.settings.eco && !m.revealed) {
+      inner += '<button class="reveal" type="button" data-action="msg-reveal" data-id="' + m.id + '">' + icon('image') + '<span>Фото скрыто</span><span class="tiny">Нажмите, чтобы показать</span></button>';
+    } else {
+      inner += '<span class="bubble media"><img src="' + esc(m.image) + '" alt="Фото в переписке"></span>';
+    }
+  }
+  if (m.text) inner += '<span class="bubble">' + highlightText(m.text, q) + '</span>';
+  let meta = '<span class="meta">' + fmtTime(m.at);
+  if (own) {
+    if (m.status === 'queue') meta += '<span>' + icon('cloud') + ' Ждёт сети</span>';
+    else if (m.read) meta += '<span>' + icon('check') + ' Прочитано</span>';
+    else meta += '<span>' + icon('check') + ' Отправлено</span>';
+  }
+  meta += '<button class="msg-act" type="button" data-action="msg-reply" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Ответить на сообщение" title="Ответить">' + icon('reply') + '</button>';
+  if (m.text) meta += '<button class="msg-act" type="button" data-action="msg-copy" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Скопировать текст сообщения" title="Скопировать">' + icon('copy') + '</button>';
+  if (own) meta += '<button class="msg-del" type="button" data-action="msg-delete" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Удалить сообщение" title="Удалить">' + icon('trash') + '</button>';
+  meta += '</span>';
+  return '<div class="' + cls + '" id="msg-' + m.id + '">' + inner + meta + '</div>';
+}
+
+function chatPaneHTML(t) {
+  const me = viewer(), peer = threadPeer(t);
+  let list = '', lastDay = '';
+  t.messages.forEach(m => {
+    const day = new Date(m.at).toDateString();
+    if (day !== lastDay) { list += '<div class="day-sep">' + fmtDay(m.at) + '</div>'; lastDay = day; }
+    list += msgHTML(m, t);
+  });
+  const offline = !!state.settings.offline;
+  const qCount = (state.queue || []).length;
+  const typingOn = !!(ui.typing && ui.typing.threadId === t.id);
+  let banner = '';
+  if (offline) {
+    banner = '<div class="chat-banner" role="status">' + icon('cloud') + '<span>Сеть недоступна (демо). Сообщения сохранятся в очереди и уйдут после восстановления соединения.' + (qCount ? ' В очереди: ' + qCount : '') + '</span><button class="btn sm dark" type="button" data-action="net-on">Включить сеть</button></div>';
+  } else if (qCount) {
+    banner = '<div class="chat-banner" role="status">' + icon('cloud') + '<span>В очереди: ' + qCount + '. Нажмите «Отправить сейчас», чтобы доставить.</span><button class="btn sm dark" type="button" data-action="flush-queue">Отправить сейчас</button></div>';
+  }
+  const draft = (state.drafts || {})[t.id] || '';
+  return '<section class="chat" aria-label="Диалог с ' + esc(peer.name) + '">' +
+    '<div class="chat-head">' +
+      '<button class="icon-btn plain chat-back" type="button" data-nav="messages" aria-label="К списку диалогов">' + icon('arrow-left') + '</button>' +
+      avatar(peer, 40) +
+      '<div class="who"><strong>' + esc(peer.name) + '</strong><span id="chat-sub" data-handle="@' + esc(peer.handle) + '" aria-live="polite"' + (typingOn ? ' class="typing"' : '') + '>' + (typingOn ? 'печатает…' : '@' + esc(peer.handle)) + '</span></div>' +
+      '<div class="chat-toggles">' +
+        '<label class="switch" title="Не загружать фото автоматически"><input type="checkbox" role="switch" data-setting="eco" ' + (state.settings.eco ? 'checked' : '') + ' aria-label="Экономный режим"><span class="track"></span>Экономный режим</label>' +
+        '<label class="switch" title="Проверить поведение при отсутствии сети"><input type="checkbox" role="switch" data-setting="offline" ' + (offline ? 'checked' : '') + ' aria-label="Нет сети (демо)"><span class="track"></span>Нет сети</label>' +
+      '</div>' +
+      '<button class="icon-btn plain" type="button" data-nav="profile/' + peer.id + '" aria-label="Открыть профиль: ' + esc(peer.name) + '" title="Профиль">' + icon('user') + '</button>' +
+    '</div>' +
+    banner +
+    '<div class="chat-scroll" id="chat-scroll">' + (t.messages.length ? list : '<div class="chat-empty">' + icon('chat') + '<strong>Начните разговор</strong><span>Напишите автору первым — сообщение появится здесь.</span></div>') + '</div>' +
+    '<div id="chat-attach">' + chatAttachHTML() + '</div>' +
+    '<form class="composer-bar" data-form="message" data-thread="' + t.id + '">' +
+      '<label class="icon-btn plain" title="Прикрепить фото"><input class="sr" type="file" accept="image/*" data-upload="msg" aria-label="Прикрепить фото"><span aria-hidden="true">' + icon('camera') + '</span></label>' +
+      '<textarea id="msg-input" rows="1" placeholder="Сообщение…" aria-label="Текст сообщения" maxlength="2000">' + esc(draft) + '</textarea>' +
+      '<button class="send" type="submit" aria-label="Отправить сообщение">' + icon('send') + '</button>' +
+    '</form>' +
+  '</section>';
+}
+
+function updateTypingIndicator() {
+  const el = $('#chat-sub'); if (!el) return;
+  const on = !!(ui.typing && ui.view === 'messages' && ui.param === ui.typing.threadId);
+  el.textContent = on ? 'печатает…' : (el.getAttribute('data-handle') || '');
+  el.classList.toggle('typing', on);
+}
+
+function messagesView() {
+  const me = viewer();
+  const threads = state.threads.filter(t => t.participants.includes(me.id)).sort((a, b) => lastAt(b) - lastAt(a));
+  const active = threads.find(t => t.id === ui.param) || null;
+  const searching = !!(ui.msgQuery || '').trim();
+  return '' +
+    '<div class="container">' +
+      '<div class="page-head"><div><h1>Сообщения</h1><p class="sub">Переписка внутри Bloom Studio. Поиск идёт по всем диалогам; при слабой сети сообщения ждут в очереди на устройстве.</p></div></div>' +
+      '<div class="card msg-layout' + (active ? ' has-thread' : '') + '">' +
+        '<aside class="threads" aria-label="Диалоги">' +
+          '<div class="threads-head">Диалоги</div>' +
+          '<div class="threads-search">' + icon('search') + '<input id="msg-search" type="search" placeholder="Поиск по сообщениям" aria-label="Поиск по сообщениям" autocomplete="off" value="' + esc(ui.msgQuery || '') + '"></div>' +
+          '<div class="thread-list" id="thread-results" aria-live="polite">' + (searching ? msgSearchResultsHTML() : threadListHTML()) + '</div>' +
+        '</aside>' +
+        (active ? chatPaneHTML(active) : '<div class="chat"><div class="chat-empty">' + icon('chat') + '<strong>Выберите диалог</strong><span>Или откройте профиль автора и нажмите «Сообщение».</span></div></div>') +
+      '</div>' +
+    '</div>';
+}
