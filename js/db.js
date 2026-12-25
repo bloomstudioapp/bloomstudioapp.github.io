@@ -119,6 +119,7 @@ function applySnapshot(s) {
       return {
         id: m.id, from: m.sender_id, text: m.text || '', image: m.image_url || null,
         audio: m.audio_url || null, audioDur: m.audio_dur || 0,
+        video: m.video_url || null, videoDur: m.video_dur || 0,
         ref: (m.ref_type && m.ref_id) ? { type: m.ref_type, id: m.ref_id } : null,
         reply: m.reply || null,
         at: at, status: 'sent',
@@ -187,6 +188,19 @@ async function uploadVoice(dataUrl, folder) {
   const mime = blob.type || 'audio/webm';
   const ext = /mp4/.test(mime) ? 'm4a' : /ogg/.test(mime) ? 'ogg' : 'webm';
   const path = state.currentUserId + '/' + (folder || 'voice') + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+  const up = await Backend.client.storage.from('bloom').upload(path, blob, { contentType: mime, upsert: false, cacheControl: '31536000' });
+  if (up.error) throw new Error('Storage: ' + translateDbError(up.error));
+  const pub = Backend.client.storage.from('bloom').getPublicUrl(path);
+  return pub.data.publicUrl;
+}
+async function uploadVideo(dataUrl, folder) {
+  if (!Backend.client || !state.currentUserId) throw new Error('Нет подключения к серверу.');
+  if (!/^data:/.test(String(dataUrl || ''))) return dataUrl;
+  const blob = await dataUrlToBlob(dataUrl);
+  if (!blob) throw new Error('Не удалось подготовить видео.');
+  const mime = blob.type || 'video/webm';
+  const ext = /mp4/.test(mime) ? 'mp4' : /quicktime/.test(mime) ? 'mov' : 'webm';
+  const path = state.currentUserId + '/' + (folder || 'video') + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
   const up = await Backend.client.storage.from('bloom').upload(path, blob, { contentType: mime, upsert: false, cacheControl: '31536000' });
   if (up.error) throw new Error('Storage: ' + translateDbError(up.error));
   const pub = Backend.client.storage.from('bloom').getPublicUrl(path);
@@ -441,12 +455,14 @@ const Backend = {
 
   async sendMessageRemote(threadId, m) {
     const c = this.client, me = state.currentUserId;
-    let image_url = null, audio_url = null;
+    let image_url = null, audio_url = null, video_url = null;
     if (m.image) image_url = await uploadImage(m.image, 'chat');
     if (m.voice && m.voice.data) audio_url = await uploadVoice(m.voice.data, 'voice');
+    if (m.video && m.video.data) video_url = await uploadVideo(m.video.data, 'video');
     const row = {
       conversation_id: threadId, sender_id: me, text: m.text || '', image_url: image_url,
       audio_url: audio_url, audio_dur: (m.voice && m.voice.dur) ? Math.round(m.voice.dur) : null,
+      video_url: video_url, video_dur: (m.video && m.video.dur) ? Math.round(m.video.dur) : null,
       ref_type: (m.ref && m.ref.type) || null, ref_id: (m.ref && m.ref.id) || null,
       reply: m.reply || null
     };
@@ -803,7 +819,7 @@ async function dbSendMessage(threadId, payload) {
     await Backend.refresh();
     return true;
   }
-  t.messages.push({ id: uid('m'), from: me.id, text: payload.text || '', image: payload.image || null, audio: (payload.voice && payload.voice.data) || null, audioDur: (payload.voice && payload.voice.dur) || 0, ref: payload.ref || null, reply: payload.reply || null, at: Date.now(), status: 'sent' });
+  t.messages.push({ id: uid('m'), from: me.id, text: payload.text || '', image: payload.image || null, audio: (payload.voice && payload.voice.data) || null, audioDur: (payload.voice && payload.voice.dur) || 0, video: (payload.video && payload.video.data) || null, videoDur: (payload.video && payload.video.dur) || 0, ref: payload.ref || null, reply: payload.reply || null, at: Date.now(), status: 'sent' });
   save();
   return true;
 }
