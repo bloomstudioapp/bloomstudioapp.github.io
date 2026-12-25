@@ -29,7 +29,9 @@ function settingsView() {
             '<label class="switch"><input type="checkbox" role="switch" data-setting="browserNotif" ' + ((typeof Notification !== 'undefined' && Notification.permission === 'granted') && state.settings.browserNotif !== false ? 'checked' : '') + ' aria-label="Уведомления"><span class="track"></span></label></div>' +
           (isDemo ? '<p class="hint">Сейчас демо-режим: уведомления на телефон не отправляются. Войдите в аккаунт в облачном режиме и включите push.</p>' : '') +
           '<p class="hint" id="push-status">Проверяем состояние push-уведомлений…</p>' +
-          '<div class="settings-actions"><button class="btn ghost sm" type="button" data-action="push-test">Проверить уведомление</button></div>' +
+          '<div class="settings-actions">' +
+            ((typeof Notification !== 'undefined' && Notification.permission === 'default' && typeof pushSupported === 'function' && pushSupported()) ? '<button class="btn primary sm" type="button" data-action="notif-allow">Разрешить уведомления</button>' : '') +
+            '<button class="btn ghost sm" type="button" data-action="push-test">Проверить уведомление</button></div>' +
           '<p class="hint">На Android откройте сайт в Chrome и включите переключатель — разрешите уведомления, когда браузер спросит. На iPhone уведомления работают только у приложения с экрана «Домой»: Safari → «Поделиться» → «На экран „Домой“» (iOS 16.4+), затем запустите Bloom Studio с иконки и включите переключатель уже в нём. В браузерах внутри Telegram и VK push-уведомления не поддерживаются. История — в разделе «Уведомления».</p>' +
         '</section>' +
         '<section class="card settings-card"><h2>' + icon('user') + 'Аккаунт</h2>' +
@@ -89,6 +91,35 @@ function onboardingModalHTML() {
       steps.map(s => '<div class="onboard-step"><span class="num">' + s[0] + '</span><div style="flex:1;min-width:0"><strong>' + s[1] + '</strong><span>' + s[2] + '</span></div><button class="btn ghost sm" type="button" data-action="' + s[3] + '">' + s[4] + '</button></div>').join('') +
       '<div class="form-actions" style="margin-top:14px"><button class="btn primary" type="button" data-action="close-modal">Начать</button></div>' +
     '</div>';
+}
+
+function notifPromptModalHTML(m) {
+  const mode = (m && m.mode) || 'ask';
+  let body = '';
+  if (mode === 'ask') {
+    body = '<div class="modal-body">' +
+      '<div style="display:flex;gap:14px;align-items:flex-start">' +
+        '<span style="width:48px;height:48px;border-radius:14px;display:grid;place-items:center;flex:none;background:var(--accent-soft);color:var(--accent)">' + icon('bell') + '</span>' +
+        '<div style="min-width:0"><strong style="display:block;font-size:16px;margin-bottom:4px">Не пропускайте сообщения и заказы</strong>' +
+        '<span class="small muted">Разрешите уведомления — они будут приходить на это устройство, даже когда приложение закрыто. Нажмите «Разрешить», и браузер попросит подтвердить разрешение.</span></div>' +
+      '</div>' +
+      '<div class="form-actions" style="margin-top:18px"><button class="btn primary" type="button" data-action="notif-allow">' + icon('bell') + 'Разрешить уведомления</button><button class="btn ghost" type="button" data-action="notif-later">Не сейчас</button></div>' +
+      '<p class="hint" style="margin-top:10px">Включить или проверить уведомления можно в любой момент в «Настройках → Уведомления».</p>' +
+    '</div>';
+  } else if (mode === 'denied') {
+    body = '<div class="modal-body">' +
+      '<p class="small">Уведомления для этого сайта запрещены в настройках браузера. Чтобы включить их, откройте настройки сайта (значок рядом с адресом или в меню браузера), разрешите уведомления и нажмите «Проверить». На Android это «Настройки сайта → Уведомления», на iPhone — «Настройки → Уведомления» для приложения Bloom Studio.</p>' +
+      '<div class="form-actions"><button class="btn primary" type="button" data-action="notif-recheck">Я разрешил — проверить</button><button class="btn ghost" type="button" data-action="notif-later">Понятно</button></div>' +
+    '</div>';
+  } else if (mode === 'unsupported') {
+    body = '<div class="modal-body">' +
+      '<p class="small">' + esc(pushUnsupportedHint()) + '</p>' +
+      '<div class="form-actions"><button class="btn primary" type="button" data-action="notif-later">Понятно</button></div>' +
+    '</div>';
+  } else {
+    body = '<div class="modal-body"><p class="small">Уведомления сейчас недоступны. Попробуйте позже.</p><div class="form-actions"><button class="btn primary" type="button" data-action="notif-later">Понятно</button></div></div>';
+  }
+  return modalHead('Уведомления') + body;
 }
 
 const PALETTE_COMMANDS = [
