@@ -824,6 +824,22 @@ document.addEventListener('paste', async function (e) {
 /* ---------- input: search, плашка, черновики, счётчики, автовысота ---------- */
 const CREATE_FIELDS = ['f-post-text', 'f-post-cat', 'f-post-tags', 'f-post-vis', 'f-story-cap', 'f-prod-title', 'f-prod-price', 'f-prod-cat', 'f-prod-desc', 'f-serv-title', 'f-serv-desc', 'f-serv-from', 'f-serv-to', 'f-serv-term'];
 
+/* отложенная запись в localStorage — не тормозит ввод */
+let _saveTimer = null;
+function scheduleSave() {
+  if (_saveTimer) clearTimeout(_saveTimer);
+  _saveTimer = setTimeout(function () { _saveTimer = null; save(); }, 400);
+}
+let _draftTimer = null;
+function schedulePersistDrafts() {
+  if (_draftTimer) clearTimeout(_draftTimer);
+  _draftTimer = setTimeout(function () {
+    _draftTimer = null;
+    persistFormDrafts();
+    if (ui.view === 'create') markDraftSavedUI();
+  }, 450);
+}
+
 document.addEventListener('input', function (e) {
   const t = e.target;
   if (t.id === 'explore-search') {
@@ -843,7 +859,7 @@ document.addEventListener('input', function (e) {
   if (t.id === 'msg-input') {
     const f = t.closest('form[data-form="message"]');
     if (f) {
-      state.drafts[f.dataset.thread] = t.value; if (Backend.mode === 'demo') save();
+      state.drafts[f.dataset.thread] = t.value; if (Backend.mode === 'demo') scheduleSave();
       if (t.value.trim()) Backend.broadcastTyping(f.dataset.thread);
     }
   }
@@ -859,7 +875,7 @@ document.addEventListener('input', function (e) {
     }
   }
   if (ui.view === 'create' && CREATE_FIELDS.indexOf(t.id) !== -1) {
-    readCreateForm(ui.createTab); persistFormDrafts(); markDraftSavedUI();
+    readCreateForm(ui.createTab); schedulePersistDrafts();
   }
 });
 
@@ -938,9 +954,15 @@ window.addEventListener('hashchange', function () {
 
 window.addEventListener('online', function () { refreshNetStatus(); toast('Соединение восстановлено.'); });
 window.addEventListener('offline', function () { refreshNetStatus(); toast('Нет соединения: сообщения будут ждать в очереди.'); });
+let _scrollRaf = 0, _toTopEl = null;
 window.addEventListener('scroll', function () {
-  const b = $('#to-top'); if (!b) return;
-  if (window.scrollY > 500) b.classList.add('show'); else b.classList.remove('show');
+  if (_scrollRaf) return;
+  _scrollRaf = requestAnimationFrame(function () {
+    _scrollRaf = 0;
+    if (!_toTopEl || !document.contains(_toTopEl)) _toTopEl = document.getElementById('to-top');
+    if (!_toTopEl) return;
+    if (window.scrollY > 500) _toTopEl.classList.add('show'); else _toTopEl.classList.remove('show');
+  });
 }, { passive: true });
 
 /* ---------- PWA: service worker и установка приложения ---------- */
