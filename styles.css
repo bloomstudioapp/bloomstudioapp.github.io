@@ -1374,3 +1374,12 @@ body.chat-fullscreen .msg-layout.has-thread{z-index:200!important}
 .cover img,.cover-video,.chat-wall-video{transition:none!important}
 .chat-wall-video{opacity:.85}
 @media (prefers-reduced-motion: reduce){.view,.msg,.badge,.modal,.modal-backdrop{animation:none!important}}
+
+/* v19.3: modal overlay must be above fullscreen chat; idea previews and prompt */
+body.chat-fullscreen .msg-layout.has-thread{z-index:90!important}
+#overlay-root{position:relative;z-index:100}
+.idea-media{position:relative;margin:-4px -4px 2px;border-radius:12px;overflow:hidden;aspect-ratio:16/10;background:var(--surface-2)}
+.idea-media img{width:100%;height:100%;object-fit:cover;display:block}
+.idea-prompt{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.idea-prompt input{flex:1;min-width:200px;padding:11px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);font:inherit}
+.idea-prompt input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
