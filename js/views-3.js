@@ -51,22 +51,30 @@ function profileView() {
       '<button class="btn ghost" type="button" data-action="open-report" data-kind="user" data-id="' + u.id + '" aria-label="Пожаловаться на пользователя" title="Пожаловаться">' + icon('flag') + '</button>';
 
   const coverSrc = u.cover ? imgSrc(u.cover) : artUri('cover:' + u.id, 'abstract');
+  const coverIsVideo = u.cover && isVideoRef(u.cover);
   const coverHTML = '<div class="cover' + (u.cover ? ' has-custom' : '') + '">' +
-    '<img src="' + esc(coverSrc) + '" alt="Обложка профиля: ' + esc(u.name) + '">' +
+    (coverIsVideo
+      ? '<video class="cover-video" src="' + esc(coverSrc) + '" autoplay muted loop playsinline aria-label="Обложка профиля: ' + esc(u.name) + '"></video>'
+      : '<img src="' + esc(coverSrc) + '" alt="Обложка профиля: ' + esc(u.name) + '">') +
     (own ? '<div class="cover-actions">' +
-      '<label class="btn sm cover-btn" title="Сменить обложку профиля">' + icon('camera') + 'Сменить обложку<input class="sr" type="file" accept="image/*" data-upload="cover" aria-label="Загрузить обложку профиля"></label>' +
+      '<label class="btn sm cover-btn" title="Сменить обложку: фото или видео">' + icon('camera') + 'Сменить обложку<input class="sr" type="file" accept="image/*,video/*" data-upload="cover" aria-label="Загрузить обложку профиля (фото или видео)"></label>' +
       (u.cover ? '<button class="btn sm cover-btn" type="button" data-action="remove-cover" aria-label="Убрать обложку" title="Убрать обложку">' + icon('trash') + '</button>' : '') +
     '</div>' : '') +
   '</div>';
+  const status = getProfileStatus(u.id);
+  const statusHTML = status
+    ? '<div class="profile-status" style="background:' + esc(status.bg || 'linear-gradient(135deg,#5b7cfa,#a35bfa)') + '" title="Статус профиля"><span>' + esc(status.text) + '</span>' +
+      (own ? '<button type="button" data-action="open-status" aria-label="Изменить статус" title="Изменить статус">' + icon('edit') + '</button>' : '') + '</div>'
+    : (own ? '<button class="profile-status add" type="button" data-action="open-status">' + icon('plus') + 'Добавить статус</button>' : '');
 
   return '' +
     '<div class="container">' +
       '<div class="profile">' +
         '<div class="card profile-head">' +
           coverHTML +
-          '<div class="profile-main">' +
+            '<div class="profile-main">' +
             '<div class="profile-id">' + avatar(u, 96) +
-              '<div class="pi-text"><h1>' + esc(u.name) + '</h1><div class="handle">@' + esc(u.handle) + (own ? ' · это вы' : '') + '</div></div>' +
+              '<div class="pi-text"><h1>' + esc(u.name) + '</h1><div class="handle">@' + esc(u.handle) + (own ? ' · это вы' : '') + '</div>' + statusHTML + '</div>' +
               '<div class="profile-actions">' + actions + '</div>' +
             '</div>' +
             (u.bio ? '<p class="profile-bio">' + esc(u.bio) + '</p>' : '') +
@@ -416,12 +424,12 @@ function chatThemeModalHTML(m) {
   const presetActive = active && active.type === 'preset' ? active.value : (active ? '' : 'default');
   return modalHead('Обои чата') +
     '<div class="modal-body">' +
-      '<p class="small muted">Выберите фон переписки или загрузите своё изображение — как в Telegram. Обои применяются к этому диалогу.</p>' +
+      '<p class="small muted">Выберите фон переписки или загрузите своё фото / видео из галереи — как в Telegram. Обои применяются к этому диалогу.</p>' +
       '<div class="wall-grid">' + CHAT_WALLS.map(w =>
         '<button type="button" class="wall-item' + (presetActive === w.id ? ' active' : '') + '" data-action="chat-wall-set" data-wall="' + w.id + '"' + (w.bg ? ' style="background:' + esc(w.bg) + '"' : '') + ' aria-label="Обои: ' + esc(w.label) + '"><span>' + esc(w.label) + '</span></button>'
       ).join('') + '</div>' +
       '<div class="form-actions" style="margin-top:14px">' +
-        '<label class="btn primary sm">' + icon('image') + 'Свои обои<input class="sr" type="file" accept="image/*" data-upload="chatWall" aria-label="Загрузить свои обои"></label>' +
+        '<label class="btn primary sm">' + icon('image') + 'Выбрать из галереи<input class="sr" type="file" accept="image/*,video/*" data-upload="chatWall" aria-label="Выбрать обои из галереи (фото или видео)"></label>' +
         '<button class="btn ghost sm" type="button" data-action="chat-wall-clear">Убрать обои</button>' +
       '</div>' +
       '<p class="hint">Свои обои хранятся на этом устройстве и применяются только к выбранному диалогу.</p>' +
@@ -479,6 +487,28 @@ function circleViewModalHTML(m) {
   '</div>';
 }
 
+function statusModalHTML() {
+  const me = meUser();
+  const cur = getProfileStatus(me.id) || { text: '', bg: 'linear-gradient(135deg,#5b7cfa,#a35bfa)' };
+  const presets = [
+    ['linear-gradient(135deg,#5b7cfa,#a35bfa)', 'Сине-фиолетовый'],
+    ['linear-gradient(135deg,#ff7a59,#ff3d8b)', 'Закат'],
+    ['linear-gradient(135deg,#12c2a0,#0f8f7a)', 'Изумруд'],
+    ['linear-gradient(135deg,#f7b733,#fc4a1a)', 'Огонь'],
+    ['linear-gradient(135deg,#232526,#414345)', 'Графит'],
+    ['linear-gradient(135deg,#667eea,#764ba2)', 'Лаванда']
+  ];
+  return modalHead('Статус профиля') +
+    '<div class="modal-body">' +
+      '<p class="small muted">Напишите любой статус — он появится в вашем профиле. Выберите фон.</p>' +
+      '<div class="field"><label for="st-text">Статус</label><input id="st-text" type="text" maxlength="80" value="' + esc(cur.text) + '" placeholder="Например: работаю над новым проектом ✨"></div>' +
+      '<div class="status-bg-grid">' + presets.map(p => '<button type="button" class="status-bg-item' + (cur.bg === p[0] ? ' active' : '') + '" data-action="status-bg" data-bg="' + esc(p[0]) + '" style="background:' + esc(p[0]) + '" aria-label="' + esc(p[1]) + '" title="' + esc(p[1]) + '"></button>').join('') + '</div>' +
+      '<div class="status-preview" id="status-preview" style="background:' + esc(cur.bg) + '">' + esc(cur.text || 'Ваш статус') + '</div>' +
+      '<p class="form-error" id="st-error" role="alert"></p>' +
+      '<div class="form-actions"><button class="btn primary" type="button" data-action="status-save">Сохранить статус</button>' + (cur.text ? '<button class="btn ghost" type="button" data-action="status-clear">Убрать статус</button>' : '') + '</div>' +
+    '</div>';
+}
+
 function followsModalHTML(m) {
   const u = userById(m && m.id ? m.id : state.currentUserId);
   const isFollowing = !!(m && m.kind === 'following');
@@ -510,7 +540,7 @@ function editProfileModalHTML() {
           '<span id="ep-avatar">' + avatar(me, 72) + '</span>' +
           '<label class="btn ghost sm" for="ep-avatar-file">' + icon('camera') + 'Сменить аватар<input id="ep-avatar-file" class="sr" type="file" accept="image/*" data-upload="avatar" aria-label="Загрузить аватар"></label>' +
           (me.avatar ? '<button class="btn soft sm" type="button" data-action="remove-avatar">Убрать фото</button>' : '') +
-          '<label class="btn ghost sm" for="ep-cover-file">' + icon('image') + 'Сменить обложку<input id="ep-cover-file" class="sr" type="file" accept="image/*" data-upload="cover" aria-label="Загрузить обложку профиля"></label>' +
+          '<label class="btn ghost sm" for="ep-cover-file">' + icon('image') + 'Сменить обложку (фото/видео)<input id="ep-cover-file" class="sr" type="file" accept="image/*,video/*" data-upload="cover" aria-label="Загрузить обложку профиля"></label>' +
           (me.cover ? '<button class="btn soft sm" type="button" data-action="remove-cover">Убрать обложку</button>' : '') +
         '</div>' +
         '<div class="form-row">' +
