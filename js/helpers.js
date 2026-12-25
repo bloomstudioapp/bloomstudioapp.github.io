@@ -289,20 +289,36 @@ function urlBase64ToUint8Array(base64String) {
   for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
   return arr;
 }
+function pushIsIOS() {
+  const ua = navigator.userAgent || '';
+  return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+function pushIsStandalone() {
+  return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+}
 function pushSupported() {
-  return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window) && /^https?:$/.test(location.protocol);
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') return false;
+  if (typeof Notification.requestPermission !== 'function') return false;
+  if (!/^https?:$/.test(location.protocol)) return false;
+  // На iPhone push-уведомления работают только в приложении, добавленном на экран «Домой»
+  if (pushIsIOS() && !pushIsStandalone()) return false;
+  return true;
 }
 function pushUnsupportedHint() {
-  const ua = navigator.userAgent || '';
-  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-  if (ios && !standalone) return 'На iPhone уведомления работают только у установленного приложения: Safari → «Поделиться» → «На экран „Домой“», затем откройте его с иконки и включите уведомления.';
+  const ios = pushIsIOS();
+  const standalone = pushIsStandalone();
+  if (ios && !standalone) return 'На iPhone уведомления работают только у установленного приложения: в Safari нажмите «Поделиться» → «На экран „Домой“», затем откройте Bloom Studio с иконки и нажмите «Разрешить уведомления» уже там (нужна iOS 16.4 или новее).';
   if (ios) return 'На iPhone уведомления работают с iOS 16.4 у приложения на экране «Домой». Разрешите уведомления в настройках телефона для Bloom Studio.';
   return 'Этот браузер не поддерживает push-уведомления. Откройте сайт в Chrome, Samsung Internet или Firefox; в браузерах внутри Telegram/VK они не работают.';
 }
 async function pushGetRegistration() {
   if (!('serviceWorker' in navigator)) return null;
-  try { return await navigator.serviceWorker.ready; } catch (e) { return null; }
+  try {
+    return await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 8000); })
+    ]);
+  } catch (e) { return null; }
 }
 async function pushSaveSubscription(sub) {
   if (!sub) return { ok: false, error: 'нет подписки браузера' };
@@ -325,11 +341,30 @@ async function enablePushSubscription(askPermission) {
   if (!cfg.vapidPublicKey) return { ok: false, reason: 'unsupported' };
   let perm = Notification.permission;
   if (perm === 'default' && askPermission) {
-    try { perm = await Notification.requestPermission(); } catch (e) { perm = Notification.permission; }
+    try {
+      let ret = null;
+      try { ret = Notification.requestPermission(); } catch (e) { ret = null; }
+      if (ret && typeof ret.then === 'function') {
+        try { perm = await ret; } catch (e) { /* ignore */ }
+      } else if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        // Старые браузеры с callback-версией requestPermission
+        await new Promise(function (resolve) {
+          let done = false;
+          const finish = function () { if (!done) { done = true; resolve(); } };
+          try { Notification.requestPermission(finish); } catch (e) { finish(); }
+          setTimeout(finish, 1500);
+        });
+      }
+      if (typeof Notification !== 'undefined' && Notification.permission) perm = Notification.permission;
+    } catch (e) { perm = (typeof Notification !== 'undefined' && Notification.permission) || perm; }
   }
-  if (perm !== 'granted') return { ok: false, reason: perm === 'denied' ? 'denied' : 'prompt' };
+  if (perm !== 'granted') {
+    if (perm === 'default') { try { localStorage.setItem('bloom-notif-prompt-tried', '1'); } catch (e) { /* ignore */ } }
+    return { ok: false, reason: perm === 'denied' ? 'denied' : 'prompt' };
+  }
   const reg = await pushGetRegistration();
-  if (!reg || !reg.pushManager) return { ok: false, reason: 'unsupported' };
+  if (!reg) return { ok: false, reason: 'nosw' };
+  if (!reg.pushManager) return { ok: false, reason: 'unsupported' };
   try {
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(cfg.vapidPublicKey) });
@@ -411,7 +446,11 @@ function notifPromptMode() {
     if (state.settings && state.settings.browserNotif === false) return null;
     if (typeof pushSupported !== 'function' || !pushSupported()) return 'unsupported';
     if (typeof Notification === 'undefined') return 'unsupported';
-    if (Notification.permission === 'default') return 'ask';
+    if (Notification.permission === 'default') {
+      let tried = false;
+      try { tried = localStorage.getItem('bloom-notif-prompt-tried') === '1'; } catch (e) { /* ignore */ }
+      return tried ? 'manual' : 'ask';
+    }
     if (Notification.permission === 'denied') return 'denied';
     return null;
   } catch (e) { return null; }
@@ -432,6 +471,9 @@ function maybeShowNotifPrompt(force) {
     if (typeof ui !== 'undefined' && ui && (ui.view === 'auth' || ui.onboardPending)) return;
     const mode = notifPromptMode();
     if (!mode) return;
+    // Автоматически показываем окно только с предложением разрешить.
+    // Ручные инструкции и предупреждения — по кнопке в настройках (force) или из обработчиков.
+    if (!force && mode !== 'ask') return;
     if (!force) {
       try {
         if (sessionStorage.getItem('bloom-notif-prompt-shown') === '1') return;
