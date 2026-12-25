@@ -1451,7 +1451,18 @@ const ACTIONS = {
     if (typeof refreshPushStatusUI === 'function') setTimeout(refreshPushStatusUI, 300);
   },
 
-  /* PWA: установка приложения */
+  /* PWA: установка и обновление приложения */
+  'check-update'() { return checkAppUpdate(true); },
+  'call-audio'(el) {
+    const t = state.threads.find(x => x.id === (el.dataset.thread || ui.param));
+    const peer = t ? threadPeer(t) : null;
+    if (peer && typeof startCall === 'function') startCall(peer.id, false);
+  },
+  'call-video'(el) {
+    const t = state.threads.find(x => x.id === (el.dataset.thread || ui.param));
+    const peer = t ? threadPeer(t) : null;
+    if (peer && typeof startCall === 'function') startCall(peer.id, true);
+  },
   'install-app'() {
     const p = window.__bloomInstallPrompt;
     if (p && typeof p.prompt === 'function') { try { p.prompt(); } catch (e) { /* ignore */ } return; }
@@ -2075,10 +2086,73 @@ window.addEventListener('scroll', function () {
   });
 }, { passive: true });
 
-/* ---------- PWA: service worker и установка приложения ---------- */
+/* ---------- PWA: service worker, автообновление и установка приложения ---------- */
+let _swReg = null;
+let _swWaiting = null;
+let _swReloading = false;
+
+function hideUpdateBanner() {
+  const el = document.getElementById('app-update-banner');
+  if (el && el.parentNode) el.parentNode.removeChild(el);
+}
+function showUpdateBanner() {
+  if (document.getElementById('app-update-banner')) return;
+  const el = document.createElement('div');
+  el.id = 'app-update-banner';
+  el.className = 'app-update-banner';
+  el.setAttribute('role', 'status');
+  el.innerHTML = '<span>Доступно обновление приложения</span>' +
+    '<button type="button" class="btn primary sm" data-app-update="now">Обновить</button>' +
+    '<button type="button" class="btn ghost sm" data-app-update="later">Позже</button>';
+  document.body.appendChild(el);
+  el.addEventListener('click', function (e) {
+    const b = e.target && e.target.closest ? e.target.closest('[data-app-update]') : null;
+    if (!b) return;
+    if (b.dataset.appUpdate === 'later') { hideUpdateBanner(); return; }
+    applyAppUpdate();
+  });
+}
+function applyAppUpdate() {
+  try {
+    if (_swWaiting) {
+      _swReloading = true;
+      _swWaiting.postMessage({ type: 'SKIP_WAITING' });
+      setTimeout(function () { if (_swReloading) { _swReloading = false; location.reload(); } }, 1200);
+      return;
+    }
+    if (_swReg) { _swReg.update().then(function () { location.reload(); }).catch(function () { location.reload(); }); return; }
+    location.reload();
+  } catch (e) { location.reload(); }
+}
+async function checkAppUpdate(manual) {
+  try {
+    if (_swReg && typeof _swReg.update === 'function') await _swReg.update();
+    if (_swReg && _swReg.waiting) { _swWaiting = _swReg.waiting; showUpdateBanner(); if (manual) toast('Найдено обновление — нажмите «Обновить» на баннере.'); return; }
+    if (manual) toast('У вас установлена последняя версия приложения.');
+  } catch (e) { if (manual) toast('Не удалось проверить обновления. Проверьте интернет.'); }
+}
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js').catch(function () { /* офлайн-режим не критичен */ });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      _swReg = reg;
+      if (reg.waiting) { _swWaiting = reg.waiting; showUpdateBanner(); }
+      reg.addEventListener('updatefound', function () {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', function () {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) { _swWaiting = nw; showUpdateBanner(); }
+        });
+      });
+      try { setInterval(function () { if (document.visibilityState === 'visible' && navigator.onLine) checkAppUpdate(false); }, 60000); } catch (e) { /* ignore */ }
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && navigator.onLine) checkAppUpdate(false); });
+      window.addEventListener('online', function () { checkAppUpdate(false); });
+      setTimeout(function () { checkAppUpdate(false); }, 4000);
+    }).catch(function () { /* офлайн-режим не критичен */ });
+    if (navigator.serviceWorker.addEventListener) {
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (_swReloading) { _swReloading = false; location.reload(); }
+      });
+    }
   });
 }
 window.__bloomInstallPrompt = null;
