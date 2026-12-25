@@ -305,7 +305,8 @@ async function pushGetRegistration() {
   try { return await navigator.serviceWorker.ready; } catch (e) { return null; }
 }
 async function pushSaveSubscription(sub) {
-  if (!sub || typeof Backend === 'undefined' || Backend.mode !== 'supabase' || !Backend.client || !state.currentUserId) return false;
+  if (!sub) return { ok: false, error: 'нет подписки браузера' };
+  if (typeof Backend === 'undefined' || Backend.mode !== 'supabase' || !Backend.client || !state.currentUserId) return { ok: false, error: 'демо-режим или нет входа' };
   try {
     const j = sub.toJSON();
     const res = await Backend.client.rpc('save_push_subscription', {
@@ -314,8 +315,9 @@ async function pushSaveSubscription(sub) {
       p_auth: (j.keys && j.keys.auth) || '',
       p_ua: (navigator.userAgent || '').slice(0, 180)
     });
-    return !(res && res.error);
-  } catch (e) { return false; }
+    if (res && res.error) return { ok: false, error: res.error.message || String(res.error) };
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e && e.message) || String(e) }; }
 }
 async function enablePushSubscription(askPermission) {
   if (!pushSupported()) return { ok: false, reason: 'unsupported' };
@@ -331,11 +333,45 @@ async function enablePushSubscription(askPermission) {
   try {
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(cfg.vapidPublicKey) });
-    await pushSaveSubscription(sub);
+    if (typeof Backend !== 'undefined' && Backend.mode === 'supabase') {
+      const saved = await pushSaveSubscription(sub);
+      if (!saved.ok) return { ok: false, reason: 'save', error: saved.error, sub: sub };
+    }
     return { ok: true, sub: sub };
   } catch (e) {
     return { ok: false, reason: 'error', error: (e && e.message) || String(e) };
   }
+}
+async function pushStatusInfo() {
+  const parts = [];
+  parts.push('режим: ' + ((typeof Backend !== 'undefined' && Backend.mode === 'supabase') ? 'облако' : 'демо (без сервера)'));
+  const sup = (typeof pushSupported === 'function') ? pushSupported() : false;
+  parts.push('push поддерживается: ' + (sup ? 'да' : 'нет'));
+  if (typeof Notification !== 'undefined') parts.push('разрешение: ' + ({ granted: 'да', denied: 'запрещено', default: 'не запрашивалось' }[Notification.permission] || Notification.permission));
+  let sub = null;
+  if (sup) {
+    try {
+      const reg = await pushGetRegistration();
+      sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+    } catch (e) { /* ignore */ }
+  }
+  parts.push('подписка на устройстве: ' + (sub ? 'есть' : 'нет'));
+  if (sub && typeof Backend !== 'undefined' && Backend.mode === 'supabase' && Backend.client && state.currentUserId) {
+    try {
+      const r = await Backend.client.from('push_subscriptions').select('id').eq('endpoint', sub.endpoint).limit(1);
+      if (r && r.error) parts.push('сохранена на сервере: ошибка (' + (r.error.message || '') + ')');
+      else parts.push('сохранена на сервере: ' + ((r && r.data && r.data.length) ? 'да' : 'нет'));
+    } catch (e) { parts.push('сохранена на сервере: ошибка (' + ((e && e.message) || e) + ')'); }
+  }
+  return parts.join(' · ');
+}
+function refreshPushStatusUI() {
+  const el = document.getElementById('push-status');
+  if (!el || typeof pushStatusInfo !== 'function') return;
+  pushStatusInfo().then(function (t) {
+    const e2 = document.getElementById('push-status');
+    if (e2) e2.textContent = 'Состояние push: ' + t + '.';
+  }).catch(function () { /* ignore */ });
 }
 async function pushRemoveFromServer() {
   try {
