@@ -20,7 +20,10 @@ function profileView() {
     ['portfolio', 'Портфолио', works.length],
     ['shop', 'Товары и услуги', prods.length + servs.length],
     ['reviews', 'Отзывы', revs.length],
-    ['awards', 'Достижения', achievementsCount(u)]
+    ['awards', 'Достижения', achievementsCount(u)],
+    ['passports', 'Паспорта', (state.passports || []).filter(x => x.ownerId === u.id || x.authorId === u.id).length],
+    ['whispers', 'Шёпот', (state.whispers || []).filter(x => x.toUserId === u.id && x.answer).length],
+    ['gifts', 'Пожелания', (state.giftWishes || []).filter(x => x.userId === u.id).length]
   ];
   if (own) {
     tabs.push(['saved', 'Сохранённое', state.posts.filter(p => (me.saved || []).indexOf(p.id) !== -1).length]);
@@ -31,6 +34,9 @@ function profileView() {
   else if (tab === 'shop') body = profileShopHTML(u, prods, servs, own);
   else if (tab === 'reviews') body = profileReviewsHTML(u, revs, rating);
   else if (tab === 'awards') body = profileAwardsHTML(u);
+  else if (tab === 'passports' && typeof profilePassportsHTML === 'function') body = profilePassportsHTML(u);
+  else if (tab === 'whispers' && typeof profileWhispersHTML === 'function') body = profileWhispersHTML(u);
+  else if (tab === 'gifts' && typeof profileGiftsHTML === 'function') body = profileGiftsHTML(u);
   else if (tab === 'stats') body = profileStatsHTML(u);
   else if (tab === 'saved') body = profileSavedHTML(u);
   else body = profilePostsHTML(u, posts, own);
@@ -125,9 +131,10 @@ function profileReviewsHTML(u, revs, rating) {
     }).join('') + '</div>';
 }
 function profileAwardsHTML(u) {
-  const list = achievementsFor(u);
-  const got = list.filter(a => a.got).length;
-  return '<div class="awards-head"><p class="small muted">Открыто ' + got + ' из ' + list.length + '. Достижения открываются автоматически за активность: публикации, работы, заказы, отзывы и общение.</p></div>' +
+  const all = achievementsFor(u);
+  const list = all.filter(a => !a.hidden || a.got);
+  const got = all.filter(a => a.got).length;
+  return '<div class="awards-head"><p class="small muted">Открыто ' + got + ' из ' + all.length + '. Достижения открываются автоматически за активность: публикации, работы, тема недели, заказы, отзывы и общение. Среди наград есть секретные — они появляются, когда открыты.</p></div>' +
     '<div class="awards-grid">' + list.map(a =>
       '<div class="award' + (a.got ? ' got' : '') + '">' +
         '<span class="award-ic">' + icon(a.icon) + '</span>' +
@@ -271,7 +278,7 @@ function postModalHTML(id) {
         '<div class="who"><button type="button" data-nav="profile/' + u.id + '">' + esc(u.name) + '</button><div class="meta"><span>@' + esc(u.handle) + '</span><span>·</span><span>' + timeAgo(p.at) + '</span></div></div>' +
         '<span class="spacer"></span>' + followBtn(u) +
       '</div>' +
-      (imgs.length ? '<div style="display:grid;gap:8px">' + imgs.map(ref => '<img src="' + imgSrc(ref) + '" alt="Работа автора ' + esc(u.name) + '">').join('') + '</div>' : '') +
+      (p.beforeAfter && imgs.length >= 2 && typeof baSliderHTML === 'function' ? '<div class="ba-modal">' + baSliderHTML(imgs[0], imgs[1]) + '</div>' : (imgs.length ? '<div style="display:grid;gap:8px">' + imgs.map(ref => '<img src="' + imgSrc(ref) + '" alt="Работа автора ' + esc(u.name) + '">').join('') + '</div>' : '')) +
       (p.text ? '<p class="desc" style="color:var(--text);font-size:15px;margin-top:14px">' + esc(p.text) + '</p>' : '') +
       (p.tags && p.tags.length ? '<div class="post-tags" style="margin-top:10px">' + p.tags.map(t => '<span>#' + esc(t) + '</span>').join('') + '</div>' : '') +
       '<div class="post-actions" style="padding:10px 0 4px">' +
@@ -306,7 +313,9 @@ function productModalHTML(id) {
   const note = revs.length ? starsHTML(rating) + ' ' + rating.toFixed(1) + ' · ' + revs.length + ' ' + plural(revs.length, ['отзыв', 'отзыва', 'отзывов']) : 'Новый автор · отзывов пока нет';
   return modalHead(p.title) +
     '<div class="modal-body media-modal">' +
-      '<img src="' + imgSrc(p.image) + '" alt="' + esc(p.title) + '">' +
+      (p.secret && !(typeof isRevealed === 'function' && isRevealed(p.id))
+        ? '<div class="secret-hero"><img src="' + imgSrc(p.image) + '" alt="Секретный лот" class="secret-img"><span class="secret-badge">' + icon('bag') + 'Сюрприз</span><button class="btn soft" type="button" data-action="reveal-secret" data-id="' + p.id + '">' + icon('eye') + 'Открыть сюрприз</button></div>'
+        : '<img src="' + imgSrc(p.image) + '" alt="' + esc(p.title) + '">') +
       '<div class="modal-price">' + money(p.price) + '</div>' +
       '<div class="chips" style="margin-top:10px"><span class="chip accent">' + esc(p.category) + '</span><span class="chip">' + fmtDate(p.at) + '</span></div>' +
       sellerRowHTML(u, null) +
@@ -316,6 +325,7 @@ function productModalHTML(id) {
             '<button class="btn danger" type="button" data-action="delete-product" data-id="' + p.id + '">' + icon('trash') + 'Удалить</button>' +
             '<span class="muted small">Товар виден покупателям в магазине и в вашем профиле.</span>'
           : '<button class="btn primary" type="button" data-action="order-product" data-id="' + p.id + '">Оформить заказ</button>' +
+            (typeof giftWishBtnHTML === 'function' ? giftWishBtnHTML(p) : '') +
             '<button class="btn ghost" type="button" data-action="msg-about" data-kind="product" data-id="' + p.id + '">' + icon('chat') + 'Написать продавцу</button>' +
             '<button class="btn ghost sm" type="button" data-action="open-report" data-kind="product" data-id="' + p.id + '" aria-label="Пожаловаться на товар" title="Пожаловаться">' + icon('flag') + '</button>') +
       '</div>' +
@@ -330,7 +340,9 @@ function serviceModalHTML(id) {
   const ex = (s.examples || []).slice(0, 3);
   return modalHead(s.title) +
     '<div class="modal-body media-modal">' +
-      (ex.length ? '<div class="examples">' + ex.map(ref => '<img src="' + imgSrc(ref) + '" alt="Пример работы: ' + esc(s.title) + '">').join('') + '</div>' : '') +
+      (s.secret && !(typeof isRevealed === 'function' && isRevealed(s.id))
+        ? '<div class="secret-hero"><div class="examples secret-blur">' + (ex.length ? ex.map(ref => '<img src="' + imgSrc(ref) + '" alt="Секретный лот">').join('') : '<img src="' + imgSrc(s.image || 'art:pr4:poster') + '" alt="Секретный лот">') + '</div><span class="secret-badge">' + icon('bag') + 'Сюрприз</span><button class="btn soft" type="button" data-action="reveal-secret" data-id="' + s.id + '">' + icon('eye') + 'Открыть сюрприз</button></div>'
+        : (ex.length ? '<div class="examples">' + ex.map(ref => '<img src="' + imgSrc(ref) + '" alt="Пример работы: ' + esc(s.title) + '">').join('') + '</div>' : '')) +
       '<div class="modal-price" style="margin-top:14px">' + rangeText(s.priceFrom, s.priceTo) + '</div>' +
       '<div class="chips" style="margin-top:10px"><span class="chip accent">Срок: ' + esc(s.term) + '</span><span class="chip">Услуга</span></div>' +
       sellerRowHTML(u, null) +
@@ -356,7 +368,7 @@ function workModalHTML(id) {
       '<img src="' + imgSrc(w.image) + '" alt="' + esc(w.title) + '">' +
       '<h3>' + esc(w.title) + '</h3>' +
       '<p class="desc">' + esc(w.desc) + '</p>' +
-      '<div class="chips" style="margin-top:12px"><span class="chip accent">' + esc(w.category || '') + '</span><span class="chip">' + esc(w.collection || 'Без коллекции') + '</span><span class="chip">' + icon('heart') + ' ' + w.likes + '</span></div>' +
+      '<div class="chips" style="margin-top:12px"><span class="chip accent">' + esc(w.category || '') + '</span><span class="chip">' + esc(w.collection || 'Без коллекции') + '</span><span class="chip">' + icon('heart') + ' ' + w.likes + '</span>' + (typeof workStampHTML === 'function' ? workStampHTML(u) : '') + '</div>' +
       '<div class="mm-meta">' + avatar(u, 40) +
         '<button class="who" type="button" data-nav="profile/' + u.id + '" style="background:none;border:0;padding:0;text-align:left"><strong>' + esc(u.name) + '</strong><span>@' + esc(u.handle) + '</span></button>' + followBtn(u) + '</div>' +
       '<div class="modal-actions">' +
