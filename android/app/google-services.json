@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "89947874451",
+    "project_id": "bloom-studio-778a4",
+    "storage_bucket": "bloom-studio-778a4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:89947874451:android:2a452b1a4daf7c48399966",
+        "android_client_info": {
+          "package_name": "app.bloomstudio"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBkhXYESs3wefZFT0tE_8z1GlrBuvUWLx4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

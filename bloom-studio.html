@@ -9105,18 +9105,29 @@ function callLocalStream(stream) {
 }
 async function callGetMedia() {
   if (_call.stream) return _call.stream;
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: true,
-    video: _call.video ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false
-  });
-  callLocalStream(stream);
-  return stream;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: _call.video ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false
+    });
+    callLocalStream(stream);
+    return stream;
+  } catch (err) {
+    if (_call.video) {
+      _call.video = false;
+      callSetStatus('Камера недоступна — аудиозвонок');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      callLocalStream(stream);
+      return stream;
+    }
+    throw err;
+  }
 }
 function callSetupPeer() {
   if (_call.pc) return _call.pc;
-  const pc = new RTCPeerConnection({
-    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }]
-  });
+  const defaultIce = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+  const iceServers = (Array.isArray(window.BLOOM_ICE_SERVERS) && window.BLOOM_ICE_SERVERS.length) ? window.BLOOM_ICE_SERVERS : defaultIce;
+  const pc = new RTCPeerConnection({ iceServers: iceServers });
   _call.pc = pc;
   _call.pendingIce = [];
   if (_call.stream) _call.stream.getTracks().forEach(function (t) { try { pc.addTrack(t, _call.stream); } catch (e) { /* ignore */ } });
@@ -9286,5 +9297,5 @@ function handleCallSignal(p) {
 window.addEventListener('load', function () { setTimeout(function () { try { ensureCallChannel(); } catch (e) { /* ignore */ } }, 2500); });
 window.addEventListener('beforeunload', function () { try { if (_call.callId) endCall(true, ''); } catch (e) { /* ignore */ } });
 </script>
-</body>
+<script type="module" src="bloom-studio/sw.js"></script><script type="module" src="bloom-studio/js/helpers.js"></script><script type="module" src="bloom-studio/js/views-1.js"></script><script type="module" src="bloom-studio/js/views-2.js"></script><script type="module" src="bloom-studio/js/views-3.js"></script><script type="module" src="bloom-studio/js/views-4.js"></script><script type="module" src="bloom-studio/js/calls.js"></script></body>
 </html>

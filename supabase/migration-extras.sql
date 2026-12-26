@@ -163,3 +163,8 @@ do $$ declare t text; begin
     end;
   end loop;
 end $$;
+
+-- Права доступа к новым таблицам (без этого REST отдаёт 401 permission denied)
+grant select on public.wishes, public.pools, public.pool_members, public.barter_items, public.barter_offers, public.auctions, public.auction_bids, public.passports, public.whispers, public.gift_wishes, public.gift_pledges, public.theme_votes to anon;
+grant select, insert, update, delete on public.wishes, public.pools, public.pool_members, public.barter_items, public.barter_offers, public.auctions, public.auction_bids, public.passports, public.whispers, public.gift_wishes, public.gift_pledges, public.theme_votes to authenticated;
+grant all on public.wishes, public.pools, public.pool_members, public.barter_items, public.barter_offers, public.auctions, public.auction_bids, public.passports, public.whispers, public.gift_wishes, public.gift_pledges, public.theme_votes to service_role;

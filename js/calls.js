@@ -103,18 +103,40 @@ function callLocalStream(stream) {
 }
 async function callGetMedia() {
   if (_call.stream) return _call.stream;
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: true,
-    video: _call.video ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false
-  });
-  callLocalStream(stream);
-  return stream;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: _call.video ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false
+    });
+    callLocalStream(stream);
+    return stream;
+  } catch (err) {
+    if (_call.video) {
+      _call.video = false;
+      callSetStatus('Камера недоступна — аудиозвонок');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      callLocalStream(stream);
+      return stream;
+    }
+    throw err;
+  }
 }
 function callSetupPeer() {
   if (_call.pc) return _call.pc;
-  const pc = new RTCPeerConnection({
-    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }]
-  });
+  const defaultIce = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' }
+  ];
+  const turnIce = [
+    { urls: 'stun:stun.relay.metered.ca:80' },
+    { urls: 'turn:global.relay.metered.ca:80', username: 'fbf759c1ab44db8fe25e80d3', credential: 'LNKKY4gHTLt3B8fi' },
+    { urls: 'turn:global.relay.metered.ca:80?transport=tcp', username: 'fbf759c1ab44db8fe25e80d3', credential: 'LNKKY4gHTLt3B8fi' },
+    { urls: 'turn:global.relay.metered.ca:443', username: 'fbf759c1ab44db8fe25e80d3', credential: 'LNKKY4gHTLt3B8fi' },
+    { urls: 'turns:global.relay.metered.ca:443?transport=tcp', username: 'fbf759c1ab44db8fe25e80d3', credential: 'LNKKY4gHTLt3B8fi' }
+  ];
+  const custom = (Array.isArray(window.BLOOM_ICE_SERVERS) && window.BLOOM_ICE_SERVERS.length) ? window.BLOOM_ICE_SERVERS : [];
+  const iceServers = [].concat(defaultIce, turnIce, custom);
+  const pc = new RTCPeerConnection({ iceServers: iceServers });
   _call.pc = pc;
   _call.pendingIce = [];
   if (_call.stream) _call.stream.getTracks().forEach(function (t) { try { pc.addTrack(t, _call.stream); } catch (e) { /* ignore */ } });
