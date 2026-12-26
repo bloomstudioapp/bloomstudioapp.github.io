@@ -10,6 +10,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
@@ -17,10 +19,16 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
+import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.FirebaseMessaging;
 
 import org.json.JSONObject;
+
+import java.util.ArrayList;
 
 public class MainActivity extends Activity {
     private static final String APP_URL = "https://bloomstudioapp.github.io/";
@@ -30,12 +38,25 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        requestPermissions(new String[]{
-            Manifest.permission.CAMERA,
-            Manifest.permission.RECORD_AUDIO,
-            Manifest.permission.POST_NOTIFICATIONS
-        }, 101);
+        try {
+            setupWebView();
+        } catch (Throwable t) {
+            web = null;
+            showFallback();
+        }
+        try { createChannel(); } catch (Throwable ignored) { }
+        try { requestAppPermissions(); } catch (Throwable ignored) { }
+        if (web != null) {
+            try { openFromIntent(getIntent()); } catch (Throwable ignored) { }
+            try {
+                web.postDelayed(new Runnable() {
+                    @Override public void run() { initFcm(); }
+                }, 1200);
+            } catch (Throwable ignored) { }
+        }
+    }
 
+    private void setupWebView() {
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -49,7 +70,7 @@ public class MainActivity extends Activity {
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
-                        try { request.grant(request.getResources()); } catch (Exception e) { /* ignore */ }
+                        try { request.grant(request.getResources()); } catch (Throwable e) { /* ignore */ }
                     }
                 });
             }
@@ -60,28 +81,60 @@ public class MainActivity extends Activity {
                 Uri u = request.getUrl();
                 String host = u.getHost();
                 if (host != null && host.equals("bloomstudioapp.github.io")) return false;
-                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { /* ignore */ }
+                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Throwable e) { /* ignore */ }
                 return true;
             }
         });
 
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
-        createChannel();
         setContentView(web);
-        initFcm();
-        openFromIntent(getIntent());
+    }
+
+    private void showFallback() {
+        try {
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setGravity(Gravity.CENTER);
+            box.setPadding(64, 64, 64, 64);
+            TextView tv = new TextView(this);
+            tv.setText("Не удалось открыть встроенный браузер. Обновите Android System WebView или откройте сайт в браузере.");
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            tv.setGravity(Gravity.CENTER);
+            Button btn = new Button(this);
+            btn.setText("Открыть сайт в браузере");
+            btn.setOnClickListener(v -> {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(APP_URL))); } catch (Throwable ignored) { }
+            });
+            box.addView(tv);
+            box.addView(btn);
+            setContentView(box);
+        } catch (Throwable ignored) { }
+    }
+
+    private void requestAppPermissions() {
+        ArrayList<String> list = new ArrayList<>();
+        list.add(Manifest.permission.CAMERA);
+        list.add(Manifest.permission.RECORD_AUDIO);
+        if (Build.VERSION.SDK_INT >= 33) list.add(Manifest.permission.POST_NOTIFICATIONS);
+        requestPermissions(list.toArray(new String[0]), 101);
     }
 
     private void initFcm() {
         try {
+            FirebaseApp app = FirebaseApp.getApps(this).isEmpty()
+                ? FirebaseApp.initializeApp(this)
+                : FirebaseApp.getInstance();
+            if (app == null) return;
             FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
-                if (task.isSuccessful() && task.getResult() != null) {
-                    fcmToken = task.getResult();
-                    getSharedPreferences("bloom", 0).edit().putString("fcm_token", fcmToken).apply();
-                    runOnUiThread(() -> pushTokenToWeb(fcmToken));
-                }
+                try {
+                    if (task.isSuccessful() && task.getResult() != null) {
+                        fcmToken = task.getResult();
+                        getSharedPreferences("bloom", 0).edit().putString("fcm_token", fcmToken).apply();
+                        runOnUiThread(() -> pushTokenToWeb(fcmToken));
+                    }
+                } catch (Throwable ignored) { }
             });
-        } catch (Exception e) { /* ignore */ }
+        } catch (Throwable ignored) { }
     }
 
     private void pushTokenToWeb(String token) {
@@ -89,7 +142,7 @@ public class MainActivity extends Activity {
         try {
             String js = "window.__androidFcmToken && window.__androidFcmToken(" + JSONObject.quote(token) + ")";
             web.evaluateJavascript(js, null);
-        } catch (Exception e) { /* ignore */ }
+        } catch (Throwable ignored) { }
     }
 
     private void openFromIntent(Intent intent) {
@@ -123,7 +176,7 @@ public class MainActivity extends Activity {
                 NotificationChannel ch = new NotificationChannel("bloom_push", "Bloom Studio", NotificationManager.IMPORTANCE_HIGH);
                 ch.setDescription("Сообщения и звонки");
                 nm.createNotificationChannel(ch);
-            } catch (Exception e) { /* ignore */ }
+            } catch (Throwable ignored) { }
         }
     }
 
@@ -145,13 +198,13 @@ public class MainActivity extends Activity {
                  .setContentIntent(pi);
                 NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
                 nm.notify((int) (System.currentTimeMillis() % 100000), b.build());
-            } catch (Exception e) { /* ignore */ }
+            } catch (Throwable ignored) { }
         }
 
         @JavascriptInterface
         public String getFcmToken() {
             if (fcmToken != null && !fcmToken.isEmpty()) return fcmToken;
-            try { return getSharedPreferences("bloom", 0).getString("fcm_token", ""); } catch (Exception e) { return ""; }
+            try { return getSharedPreferences("bloom", 0).getString("fcm_token", ""); } catch (Throwable e) { return ""; }
         }
 
         @JavascriptInterface
