@@ -2281,7 +2281,7 @@ function applyAppUpdate() {
     if (_swWaiting) {
       _swReloading = true;
       _swWaiting.postMessage({ type: 'SKIP_WAITING' });
-      setTimeout(function () { if (_swReloading) { _swReloading = false; location.reload(); } }, 1200);
+      setTimeout(function () { if (_swReloading) { _swReloading = false; location.reload(); } }, 250);
       return;
     }
     if (_swReg) { _swReg.update().then(function () { location.reload(); }).catch(function () { location.reload(); }); return; }

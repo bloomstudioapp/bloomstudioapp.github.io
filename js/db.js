@@ -38,7 +38,7 @@ function fetchWithTimeout(input, init) {
   let timer = null;
   const reqUrl = typeof input === 'string' ? input : ((input && input.url) || '');
   const isStorageUpload = /\/storage\/v1\/object\//.test(reqUrl);
-  if (ctrl) timer = setTimeout(function () { try { ctrl.abort(); } catch (e) { /* ignore */ } }, isStorageUpload ? 300000 : 45000);
+  if (ctrl) timer = setTimeout(function () { try { ctrl.abort(); } catch (e) { /* ignore */ } }, isStorageUpload ? 300000 : 20000);
   const opts = Object.assign({}, init || {});
   if (ctrl && !opts.signal) opts.signal = ctrl.signal;
   return fetch(input, opts).then(function (res) {
