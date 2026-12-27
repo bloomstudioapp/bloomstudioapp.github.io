@@ -223,12 +223,14 @@ function emojiPanelHTML() {
 }
 
 function userOnline(id) { return !!(state.onlineUsers && state.onlineUsers.indexOf(id) !== -1); }
+function userLastSeen(id) { const u = (state.users || []).find(x => x.id === id); return (u && u.lastSeen) || 0; }
+function presenceLabel(id) { if (userOnline(id)) return 'в сети'; const t = userLastSeen(id); return (t && Date.now() - t < 7 * 86400000) ? ('был(а) ' + timeAgo(t)) : ''; }
 function presenceDotHTML(id) { const on = userOnline(id); return '<span class="online-dot' + (on ? ' on' : '') + '" data-presence-id="' + esc(id) + '" title="' + (on ? 'В сети' : 'Не в сети') + '" aria-label="' + (on ? 'В сети' : 'Не в сети') + '"></span>'; }
-function presenceTextHTML(id) { const on = userOnline(id); return '<span class="presence-text' + (on ? ' on' : '') + '" data-presence-text-id="' + esc(id) + '">' + (on ? 'в сети' : '') + '</span>'; }
+function presenceTextHTML(id) { const on = userOnline(id); const label = presenceLabel(id); return '<span class="presence-text' + (on ? ' on' : '') + '" data-presence-text-id="' + esc(id) + '">' + esc(label) + '</span>'; }
 function updatePresenceUI() {
   try {
     document.querySelectorAll('[data-presence-id]').forEach(function (el) { const on = userOnline(el.dataset.presenceId); el.classList.toggle('on', on); el.title = on ? 'В сети' : 'Не в сети'; el.setAttribute('aria-label', on ? 'В сети' : 'Не в сети'); });
-    document.querySelectorAll('[data-presence-text-id]').forEach(function (el) { const on = userOnline(el.dataset.presenceTextId); el.classList.toggle('on', on); el.textContent = on ? 'в сети' : ''; });
+    document.querySelectorAll('[data-presence-text-id]').forEach(function (el) { const id = el.dataset.presenceTextId; const on = userOnline(id); el.classList.toggle('on', on); el.textContent = presenceLabel(id); });
   } catch (e) { /* ignore */ }
 }
 
@@ -363,7 +365,7 @@ function msgHTML(m, t) {
   const cstk = customStickerUrl(m.text);
   if (st) inner += '<span class="bubble sticker" role="img" aria-label="Новогодний стикер">' + esc(st) + '</span>';
   else if (cstk) inner += '<span class="bubble sticker photo-sticker" role="img" aria-label="Стикер"><img src="' + esc(cstk) + '" alt="Стикер"></span>';
-  else if (m.text) inner += '<span class="bubble">' + highlightText(m.text, q) + '</span>';
+  else if (m.text) inner += '<span class="bubble">' + highlightText(m.text, q).replace(/@([a-zA-Z0-9_]{3,20})/g, '<span class="mention">@$1</span>') + '</span>';
   let meta = '<span class="meta">' + fmtTime(m.at);
   if (own) {
     if (m.status === 'queue') meta += '<span>' + icon('cloud') + ' Ждёт сети</span>';
@@ -371,6 +373,8 @@ function msgHTML(m, t) {
     else meta += '<span>' + icon('check') + ' Отправлено</span>';
   }
   meta += '<button class="msg-act" type="button" data-action="msg-reply" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Ответить на сообщение" title="Ответить">' + icon('reply') + '</button>';
+  if (m.text) meta += '<button class="msg-act" type="button" data-action="msg-forward" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Переслать" title="Переслать">↪</button>';
+  if (own && m.text) meta += '<button class="msg-act" type="button" data-action="msg-edit" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Редактировать" title="Редактировать">✎</button>';
   if (m.text) meta += '<button class="msg-act" type="button" data-action="msg-copy" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Скопировать текст сообщения" title="Скопировать">' + icon('copy') + '</button>';
   if (own) meta += '<button class="msg-del" type="button" data-action="msg-delete" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Удалить сообщение" title="Удалить">' + icon('trash') + '</button>';
   meta += '</span>';
@@ -388,7 +392,9 @@ function msgHTML(m, t) {
 function chatPaneHTML(t) {
   const me = viewer(), peer = threadPeer(t);
   let list = '', lastDay = '';
+  const _disappear = !!chatPref(t.id).disappear;
   t.messages.forEach(m => {
+    if (_disappear && Date.now() - m.at > 86400000) return;
     const day = new Date(m.at).toDateString();
     if (day !== lastDay) { list += '<div class="day-sep">' + fmtDay(m.at) + '</div>'; lastDay = day; }
     list += msgHTML(m, t);
@@ -426,6 +432,8 @@ function chatPaneHTML(t) {
           '<button class="menu-item" type="button" data-action="chat-mute" data-thread="' + t.id + '">' + (chatPref(t.id).muted ? 'Включить звук' : 'Без звука') + '</button>' +
           '<button class="menu-item" type="button" data-action="chat-archive" data-thread="' + t.id + '">' + (chatPref(t.id).archived ? 'Вернуть из архива' : 'В архив') + '</button>' +
           '<button class="menu-item" type="button" data-action="chat-gallery" data-thread="' + t.id + '">Фото и видео (' + t.messages.filter(function (mm) { return mm.image || mm.video; }).length + ')</button>' +
+          '<button class="menu-item" type="button" data-action="chat-jump-unread" data-thread="' + t.id + '">К первому непрочитанному</button>' +
+          '<button class="menu-item" type="button" data-action="chat-disappear" data-thread="' + t.id + '">' + (chatPref(t.id).disappear ? 'Обычные сообщения' : 'Исчезающие сообщения (24 ч)') + '</button>' +
           (isGroup ? '<button class="menu-item" type="button" data-action="group-info" data-thread="' + t.id + '">Участники (' + ((t.groupMembers || []).length) + ')</button>' +
             (canManageGroup ? '<button class="menu-item" type="button" data-action="group-rename" data-thread="' + t.id + '">Переименовать</button>' : '') +
             (canManageGroup ? '<button class="menu-item" type="button" data-action="group-add" data-thread="' + t.id + '">Добавить участника</button>' : '') +

@@ -84,6 +84,7 @@ function applySnapshot(s) {
     bio: p.bio || '', dirs: Array.isArray(p.dirs) ? p.dirs : [], links: Array.isArray(p.links) ? p.links : [],
     avatar: p.avatar_url || null,
     cover: p.cover_url || null,
+    lastSeen: p.last_seen_at ? Date.parse(p.last_seen_at) : 0,
     flags: (p.flags && typeof p.flags === 'object') ? p.flags : {},
     following: (followingBy[p.id] || []).map(f => f.following_id),
     saved: p.id === meId ? ((savedBy[meId] || []).map(x => x.post_id)) : [],
@@ -235,6 +236,7 @@ const Backend = {
   typingChannel: null,
   _typingTimer: null,
   presenceChannel: null,
+  _presenceBeat: null,
   _lastTypingAt: 0,
 
   async boot() {
@@ -552,6 +554,8 @@ const Backend = {
           if (typeof updatePresenceUI === 'function') updatePresenceUI();
         } catch (e) { /* ignore */ }
       });
+      this.touchLastSeen();
+      if (!this._presenceBeat) this._presenceBeat = setInterval(() => { try { if (document.visibilityState === 'visible') this.touchLastSeen(); } catch (e) { /* ignore */ } }, 60000);
       this.presenceChannel = ch.subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           try { ch.track({ user_id: uid, online_at: new Date().toISOString() }); } catch (e) { /* ignore */ }
@@ -559,7 +563,12 @@ const Backend = {
       });
     } catch (e) { /* ignore */ }
   },
+  touchLastSeen() {
+    if (this.mode !== 'supabase' || !this.client || !state.currentUserId) return;
+    try { const me = (state.users || []).find(u => u.id === state.currentUserId); if (me) me.lastSeen = Date.now(); this.client.from('profiles').update({ last_seen_at: new Date().toISOString() }).eq('id', state.currentUserId).then(function () {}, function () {}); } catch (e) { /* ignore */ }
+  },
   unsubscribePresence() {
+    if (this._presenceBeat) { clearInterval(this._presenceBeat); this._presenceBeat = null; }
     if (this.presenceChannel && this.client) { try { this.client.removeChannel(this.presenceChannel); } catch (e) { /* ignore */ } }
     this.presenceChannel = null;
     try { state.onlineUsers = []; if (typeof updatePresenceUI === 'function') updatePresenceUI(); } catch (e) { /* ignore */ }
@@ -591,6 +600,10 @@ const Backend = {
     if (res.error) throw new Error(translateDbError(res.error));
     const t = state.threads.find(x => x.id === threadId);
     if (t) t.participants.filter(p => p !== me).forEach(pid => this.notify(pid, 'messages', 'прислал вам сообщение.', 'messages/' + threadId).catch(() => { }));
+    if (t && t.kind === 'group' && m.text) {
+      const seen = {}; const re = /@([a-zA-Z0-9_]{3,20})/g; let mm;
+      while ((mm = re.exec(String(m.text)))) { const h = mm[1].toLowerCase(); if (seen[h]) continue; seen[h] = 1; const u = (state.users || []).find(x => String(x.handle || '').toLowerCase() === h); if (u && u.id !== me && t.participants.indexOf(u.id) !== -1) this.notify(u.id, 'messages', 'упомянул вас в группе «' + (t.title || 'Группа') + '».', 'messages/' + threadId).catch(() => { }); }
+    }
   }
 };
 

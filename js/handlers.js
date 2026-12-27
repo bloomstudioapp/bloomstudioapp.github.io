@@ -1207,8 +1207,12 @@ const ACTIONS = {
   },
   async 'group-add'(el) {
     const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
-    const h = window.prompt('Ник участника (@handle):'); if (h === null) return;
-    const u = state.users.find(x => String(x.handle || '').toLowerCase() === h.replace(/^@/, '').trim().toLowerCase()); if (!u) { toast('Пользователь не найден.'); return; }
+    const query = window.prompt('Поиск участника: введите имя или ник:'); if (query === null) return;
+    const q = String(query).replace(/^@/, '').trim().toLowerCase(); if (!q) return;
+    const matches = state.users.filter(x => !t.participants.includes(x.id) && ((String(x.name || '').toLowerCase().indexOf(q) !== -1) || (String(x.handle || '').toLowerCase().indexOf(q) !== -1))).slice(0, 20);
+    if (!matches.length) { toast('Пользователь не найден.'); return; }
+    let u = matches[0];
+    if (matches.length > 1) { const pick = window.prompt('Найдено несколько — введите номер:\n' + matches.map(function (x, i) { return (i + 1) + '. ' + x.name + ' (@' + x.handle + ')'; }).join('\n'), '1'); if (pick === null) return; u = matches[parseInt(pick, 10) - 1]; if (!u) { toast('Неверный номер.'); return; } }
     try { const r = await Backend.client.rpc('group_add_member', { p_conv: t.id, p_user: u.id }); if (r.error) throw new Error(r.error.message || String(r.error)); await Backend.refresh(); render(); toast('Участник добавлен.'); } catch (e) { toast('Не удалось добавить: ' + ((e && e.message) || e)); }
   },
   async 'group-admin'(el) {
@@ -1305,6 +1309,32 @@ const ACTIONS = {
   'chat-archive-toggle'() { ui.msgArchive = !ui.msgArchive; render(); },
   'chat-gallery'(el) { ui.modal = { type: 'chat-gallery', threadId: el.dataset.thread, label: 'Фото и видео' }; renderModal(); },
   'msg-quick'(el) { const ta = document.getElementById('msg-input'); if (ta) { ta.value = el.dataset.text || ''; try { ta.focus(); } catch (e) { /* ignore */ } } },
+  'chat-jump-unread'(el) {
+    const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
+    const first = t.messages.find(x => x.from !== state.currentUserId); if (!first) return;
+    const node = document.getElementById('msg-' + first.id);
+    if (node) { try { node.scrollIntoView({ block: 'center' }); } catch (e) { /* ignore */ } node.classList.add('flash'); setTimeout(function () { try { node.classList.remove('flash'); } catch (e) { /* ignore */ } }, 2600); }
+  },
+  'chat-disappear'(el) { const id = el.dataset.thread; const on = !chatPref(id).disappear; setChatPref(id, 'disappear', on); render(); toast(on ? 'Исчезающие сообщения включены (24 часа).' : 'Исчезающие сообщения выключены.'); },
+  async 'msg-edit'(el) {
+    const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
+    const m = t.messages.find(x => x.id === el.dataset.id); if (!m || m.from !== state.currentUserId) return;
+    const text = window.prompt('Изменить сообщение:', m.text || ''); if (text === null) return;
+    const clean = String(text).trim().slice(0, 2000); if (!clean) { toast('Текст сообщения не может быть пустым.'); return; }
+    try {
+      if (Backend.mode === 'supabase' && Backend.client) { const r = await Backend.client.from('messages').update({ text: clean }).eq('id', m.id); if (r.error) throw new Error(r.error.message || String(r.error)); }
+      m.text = clean; m.edited = true; render(); toast('Сообщение изменено.');
+    } catch (e) { toast('Не удалось изменить: ' + ((e && e.message) || e)); }
+  },
+  async 'msg-forward'(el) {
+    const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
+    const m = t.messages.find(x => x.id === el.dataset.id); if (!m) return;
+    const list = state.threads.filter(x => x.id !== t.id && x.participants.indexOf(state.currentUserId) !== -1);
+    if (!list.length) { toast('Нет других чатов для пересылки.'); return; }
+    const ans = window.prompt('Куда переслать? Введите номер:\n' + list.map(function (x, i) { return (i + 1) + '. ' + threadPeer(x).name; }).join('\n'), '1');
+    if (ans === null) return; const idx = parseInt(ans, 10) - 1; const target = list[idx]; if (!target) { toast('Неверный номер чата.'); return; }
+    try { await dbSendMessage(target.id, { text: m.text || '', image: m.image || null }); render(); toast('Сообщение переслано.'); } catch (e) { toast('Не удалось переслать: ' + ((e && e.message) || e)); }
+  },
   'msg-copy'(el) {
     const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
     const m = t.messages.find(x => x.id === el.dataset.id); if (!m || !m.text) return;
