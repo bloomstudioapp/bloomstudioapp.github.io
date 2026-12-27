@@ -234,6 +234,7 @@ const Backend = {
   _timer: null,
   typingChannel: null,
   _typingTimer: null,
+  presenceChannel: null,
   _lastTypingAt: 0,
 
   async boot() {
@@ -471,6 +472,7 @@ const Backend = {
       this.channel = ch.subscribe();
     } catch (e) { /* realtime недоступен — останутся ручные обновления после действий */ }
     this.subscribeTyping();
+    this.subscribePresence();
     if (!this._poll) {
       this._poll = setInterval(() => {
         try { if (this.mode === 'supabase' && state.currentUserId && document.visibilityState === 'visible' && !this._busy) this.refresh(); } catch (e) { /* ignore */ }
@@ -490,6 +492,7 @@ const Backend = {
     if (this._poll) { clearInterval(this._poll); this._poll = null; }
     this._liveReady = false;
     this.unsubscribeTyping();
+    this.unsubscribePresence();
   },
   scheduleReload() {
     if (this._timer) clearTimeout(this._timer);
@@ -534,6 +537,32 @@ const Backend = {
       const me = meUser();
       this.typingChannel.send({ type: 'broadcast', event: 'typing', payload: { conversationId: conversationId, userId: state.currentUserId, name: me ? me.name : '' } });
     } catch (e) { /* ignore */ }
+  },
+
+  subscribePresence() {
+    if (this.presenceChannel || !this.client || this.mode !== 'supabase' || !state.currentUserId) return;
+    try {
+      state.onlineUsers = state.onlineUsers || [];
+      const uid = state.currentUserId;
+      const ch = this.client.channel('bloom-presence', { config: { presence: { key: uid } } });
+      ch.on('presence', { event: 'sync' }, () => {
+        try {
+          const st = ch.presenceState() || {};
+          state.onlineUsers = Object.keys(st).filter(k => st[k] && st[k].length);
+          if (typeof updatePresenceUI === 'function') updatePresenceUI();
+        } catch (e) { /* ignore */ }
+      });
+      this.presenceChannel = ch.subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          try { ch.track({ user_id: uid, online_at: new Date().toISOString() }); } catch (e) { /* ignore */ }
+        }
+      });
+    } catch (e) { /* ignore */ }
+  },
+  unsubscribePresence() {
+    if (this.presenceChannel && this.client) { try { this.client.removeChannel(this.presenceChannel); } catch (e) { /* ignore */ } }
+    this.presenceChannel = null;
+    try { state.onlineUsers = []; if (typeof updatePresenceUI === 'function') updatePresenceUI(); } catch (e) { /* ignore */ }
   },
 
   async notify(userId, type, text, link) {

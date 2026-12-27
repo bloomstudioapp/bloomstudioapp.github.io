@@ -211,6 +211,16 @@ function emojiPanelHTML() {
   '</div>';
 }
 
+function userOnline(id) { return !!(state.onlineUsers && state.onlineUsers.indexOf(id) !== -1); }
+function presenceDotHTML(id) { const on = userOnline(id); return '<span class="online-dot' + (on ? ' on' : '') + '" data-presence-id="' + esc(id) + '" title="' + (on ? 'В сети' : 'Не в сети') + '" aria-label="' + (on ? 'В сети' : 'Не в сети') + '"></span>'; }
+function presenceTextHTML(id) { const on = userOnline(id); return '<span class="presence-text' + (on ? ' on' : '') + '" data-presence-text-id="' + esc(id) + '">' + (on ? 'в сети' : '') + '</span>'; }
+function updatePresenceUI() {
+  try {
+    document.querySelectorAll('[data-presence-id]').forEach(function (el) { const on = userOnline(el.dataset.presenceId); el.classList.toggle('on', on); el.title = on ? 'В сети' : 'Не в сети'; el.setAttribute('aria-label', on ? 'В сети' : 'Не в сети'); });
+    document.querySelectorAll('[data-presence-text-id]').forEach(function (el) { const on = userOnline(el.dataset.presenceTextId); el.classList.toggle('on', on); el.textContent = on ? 'в сети' : ''; });
+  } catch (e) { /* ignore */ }
+}
+
 function threadItemHTML(t) {
   const me = viewer(), peer = threadPeer(t), m = lastMsg(t);
   const un = (t.unread || {})[me.id] || 0;
@@ -219,7 +229,7 @@ function threadItemHTML(t) {
   if (m && m.from === me.id) prev = 'Вы: ' + prev;
   return '<a class="thread' + (ui.param === t.id ? ' active' : '') + '" href="#/messages/' + t.id + '" data-nav="messages/' + t.id + '"' + (ui.param === t.id ? ' aria-current="page"' : '') + '>' +
     avatar(peer, 44) +
-    '<span class="who"><strong>' + esc(peer.name) + (un ? '<span class="badge">' + un + '</span>' : '') + '<time>' + (m ? timeAgo(m.at) : '') + '</time></strong>' +
+    '<span class="who"><strong>' + esc(peer.name) + (t.kind === 'group' ? '' : presenceDotHTML(peer.id)) + (un ? '<span class="badge">' + un + '</span>' : '') + '<time>' + (m ? timeAgo(m.at) : '') + '</time></strong>' +
     '<span class="prev' + (un ? ' unread' : '') + '">' + esc(prev) + '</span></span></a>';
 }
 
@@ -387,7 +397,7 @@ function chatPaneHTML(t) {
     '<div class="chat-head">' +
       '<button class="icon-btn plain chat-back" type="button" data-nav="messages" aria-label="К списку диалогов">' + icon('arrow-left') + '</button>' +
       avatar(peer, 40) +
-      '<div class="who"><strong>' + esc(peer.name) + '</strong><span id="chat-sub" data-handle="@' + esc(peer.handle) + '" aria-live="polite"' + (typingOn ? ' class="typing"' : '') + '>' + (typingOn ? 'печатает…' : '@' + esc(peer.handle)) + '</span></div>' +
+      '<div class="who"><strong>' + esc(peer.name) + '</strong><span id="chat-sub" data-handle="@' + esc(peer.handle) + '" aria-live="polite"' + (typingOn ? ' class="typing"' : '') + '>' + (typingOn ? 'печатает…' : '@' + esc(peer.handle)) + '</span>' + (isGroup ? '' : presenceTextHTML(peer.id)) + '</div>' +
       '<button class="icon-btn plain" type="button" data-action="call-audio" data-thread="' + t.id + '" aria-label="Аудиозвонок" title="Аудиозвонок">' + icon('phone') + '</button>' +
       '<button class="icon-btn plain" type="button" data-action="call-video" data-thread="' + t.id + '" aria-label="Видеозвонок" title="Видеозвонок">' + icon('video') + '</button>' +
       ((!isGroup || canManageGroup) ? '<button class="icon-btn plain" type="button" data-action="open-chat-theme" aria-label="Обои чата" title="Обои чата">' + icon('image') + '</button>' : '') +

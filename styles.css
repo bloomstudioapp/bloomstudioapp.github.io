@@ -1481,3 +1481,9 @@ body.chat-fullscreen .msg-layout.has-thread{z-index:90!important}
 
 /* v205 no-like-blink */
 .container,.view{animation:none!important}
+
+/* online presence */
+.online-dot{display:none;width:9px;height:9px;border-radius:50%;background:#35c759;margin-left:5px;vertical-align:middle;box-shadow:0 0 0 2px var(--bg,#fff)}
+.online-dot.on{display:inline-block}
+.presence-text{display:none;font-size:11px;color:#2fb35a;margin-left:6px;font-weight:600}
+.presence-text.on{display:inline}
