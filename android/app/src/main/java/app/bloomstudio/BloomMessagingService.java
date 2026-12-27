@@ -74,7 +74,7 @@ public class BloomMessagingService extends FirebaseMessagingService {
             ch.setDescription("Входящие звонки Bloom Studio");
             ch.enableVibration(true);
             ch.setVibrationPattern(new long[]{0, 700, 500, 700});
-            ch.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            ch.setSound(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE), new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
             nm.createNotificationChannel(ch);
         }
         Intent callIntent = new Intent(this, IncomingCallActivity.class);
