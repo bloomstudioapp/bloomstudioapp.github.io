@@ -1432,3 +1432,36 @@ body.chat-fullscreen .msg-layout.has-thread{z-index:90!important}
 .call-btn.hangup .ic{transform:rotate(135deg)}
 .call-btn.ghost{background:rgba(255,255,255,.12)}
 @media (max-width:720px){.auth-stage .auth-side{display:none}.auth-stage .auth-main{padding:24px 16px}.call-card{padding:14px}.call-videos video{max-height:50vh}}
+
+
+/* v201 messaging+effects */
+.msg-reactions{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:2px;max-width:100%}
+.msg.own .msg-reactions{justify-content:flex-end}
+.react-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);border-radius:999px;padding:2px 7px;font-size:12px;line-height:1.5;cursor:pointer;animation:reactPop .2s cubic-bezier(.22,.8,.3,1) both}
+.react-chip b{font-size:11px;font-weight:700;color:var(--muted)}
+.react-chip.mine{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-text)}
+.react-chip.mine b{color:var(--accent-text)}
+.react-add{position:relative;display:inline-flex}
+.react-add summary{list-style:none;cursor:pointer;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:15px;line-height:1}
+.react-add summary::-webkit-details-marker{display:none}
+.react-add[open] summary{border-color:var(--accent);color:var(--accent)}
+.react-menu{position:absolute;z-index:60;left:0;bottom:calc(100% + 5px);display:flex;gap:2px;padding:5px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:var(--shadow);white-space:nowrap}
+.msg.own .react-menu{left:auto;right:0}
+.react-menu button{width:32px;height:32px;border-radius:9px;font-size:18px;line-height:1;display:grid;place-items:center}
+.react-menu button:hover{background:var(--surface-2);transform:scale(1.12)}
+.msg .bubble.video-msg{background:#000;overflow:hidden;border-radius:14px;padding:0;max-width:min(360px,72vw)}
+.msg .bubble.video-msg video{display:block;width:100%;max-height:min(460px,65vh);background:#000}
+.view,.container{animation:viewIn .26s cubic-bezier(.22,.8,.3,1) both}
+.card{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+@media(hover:hover){.card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}}
+.btn,.icon-btn,.nav-link,.bottom-nav a,.thread,.react-chip{transition:transform .15s ease,background-color .15s ease,color .15s ease,border-color .15s ease,box-shadow .15s ease}
+.btn:active,.icon-btn:active,.bottom-nav a:active,.thread:active,.react-chip:active{transform:scale(.96)}
+.bottom-nav a{position:relative}
+.bottom-nav a.active::before{content:"";position:absolute;top:2px;left:50%;width:26px;height:26px;transform:translateX(-50%);border-radius:999px;background:var(--accent-soft);animation:navPill .2s ease both;z-index:-1}
+.badge{animation:badgePulse .35s ease both}
+.msg .bubble,.msg .bubble.media{transition:transform .16s ease,box-shadow .16s ease}
+@media(hover:hover){.msg .bubble:hover{transform:translateY(-1px)}}
+@keyframes reactPop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes navPill{from{opacity:0;transform:translateX(-50%) scale(.65)}to{opacity:1;transform:translateX(-50%) scale(1)}}
+@keyframes badgePulse{0%{transform:scale(.7)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.msg-reactions .react-chip,.bottom-nav a.active::before,.badge,.view,.container{animation:none!important}.card,.btn,.icon-btn,.nav-link,.bottom-nav a,.thread,.react-chip,.msg .bubble{transition:none!important}.card:hover,.btn:active,.icon-btn:active,.react-chip:active{transform:none!important}}

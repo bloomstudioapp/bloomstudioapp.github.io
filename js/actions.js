@@ -300,18 +300,20 @@ async function sendMessage(threadId, form) {
   const text = ta ? ta.value.trim() : '';
   if (ui.rec && typeof stopVoiceRec === 'function') stopVoiceRec(true);
   const voice = ui.voice ? { data: ui.voice.data, dur: ui.voice.dur || 0 } : null;
-  if (!text && !ui.attach && !voice) { toast('Напишите сообщение, прикрепите фото или запишите голосовое.'); if (ta) ta.focus(); return; }
+  const video = ui.video ? { data: ui.video.data, dur: ui.video.dur || 0, kind: ui.video.kind || 'video' } : null;
+  if (!text && !ui.attach && !voice && !video) { toast('Напишите сообщение, прикрепите фото, видео или запишите голосовое.'); if (ta) ta.focus(); return; }
   const offline = !!state.settings.offline;
   const reply = ui.replyTo ? { id: ui.replyTo.id, name: ui.replyTo.name, text: ui.replyTo.text } : null;
-  const payload = { text: text, image: ui.attach || null, voice: voice, ref: ui.msgRef || null, reply: reply };
+  const payload = { text: text, image: ui.attach || null, voice: voice, video: video, ref: ui.msgRef || null, reply: reply };
   delete state.drafts[t.id];
-  ui.attach = null; ui.voice = null; ui.msgRef = null; ui.replyTo = null; ui.focusMsg = true;
+  ui.attach = null; ui.voice = null; ui.video = null; ui.msgRef = null; ui.replyTo = null; ui.focusMsg = true;
 
   if (offline) {
     /* нет сети: сообщение остаётся на устройстве до восстановления соединения */
     const m = { id: uid('m'), from: me.id, text: payload.text, at: Date.now(), status: 'queue' };
     if (payload.image) m.image = payload.image;
     if (payload.voice) { m.audio = payload.voice.data; m.audioDur = payload.voice.dur; }
+    if (payload.video) { m.video = payload.video.data; m.videoDur = payload.video.dur; m.videoKind = payload.video.kind; }
     if (payload.ref) m.ref = payload.ref;
     if (payload.reply) m.reply = payload.reply;
     t.messages.push(m);

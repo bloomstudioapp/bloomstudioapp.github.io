@@ -1211,6 +1211,22 @@ const ACTIONS = {
     const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
     const mi = $('#msg-input'); if (mi) { try { mi.focus(); } catch (e) { /* ignore */ } }
   },
+  async 'msg-react'(el) {
+    const t = state.threads.find(x => x.id === el.dataset.thread);
+    const m = t && t.messages.find(x => x.id === el.dataset.id);
+    if (!t || !m || !el.dataset.emoji) return;
+    if (typeof Backend === 'undefined' || Backend.mode !== 'supabase' || !Backend.client) { toast('Реакции доступны в облачном режиме.'); return; }
+    try {
+      const res = await Backend.client.rpc('toggle_message_reaction', { p_message_id: m.id, p_emoji: el.dataset.emoji });
+      if (res && res.error) throw new Error(res.error.message || String(res.error));
+      m.reactions = (res && res.data && typeof res.data === 'object') ? res.data : {};
+      render();
+    } catch (e) { toast('Не удалось поставить реакцию: ' + ((e && e.message) || e)); }
+  },
+  'msg-drop-video'() {
+    ui.video = null;
+    const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
+  },
   'msg-copy'(el) {
     const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
     const m = t.messages.find(x => x.id === el.dataset.id); if (!m || !m.text) return;
@@ -1707,7 +1723,7 @@ function markDraftSavedUI() {
 }
 
 async function handleImageFiles(kind, fileList) {
-  const allowVideo = (kind === 'cover' || kind === 'chatWall');
+  const allowVideo = (kind === 'cover' || kind === 'chatWall' || kind === 'msgvideo');
   const files = Array.from(fileList || []).filter(f => f.type.indexOf('image/') === 0 || (allowVideo && f.type.indexOf('video/') === 0));
   if (!files.length) { toast(allowVideo ? 'Выберите изображение или видео.' : 'Выберите изображение: JPG, PNG или WebP.'); return; }
   const readAsDataUrl = function (f) { return new Promise(function (res, rej) { const r = new FileReader(); r.onload = function () { res(String(r.result || '')); }; r.onerror = function () { rej(new Error('Не удалось прочитать файл.')); }; r.readAsDataURL(f); }); };
@@ -1772,6 +1788,24 @@ async function handleImageFiles(kind, fileList) {
       toast(isVid ? 'Живая видеообложка установлена.' : 'Обложка профиля обновлена.');
       render();
     } catch (e2) { toast('Не удалось загрузить обложку: ' + ((e2 && e2.message) || e2)); }
+    return;
+  }
+  if (kind === 'msgvideo') {
+    const f = files[0];
+    if (f.size > 50 * 1024 * 1024) { toast('Видео — не больше 50 МБ. Выберите файл поменьше.'); return; }
+    let d;
+    try { d = await readAsDataUrl(f); } catch (e3) { toast('Не удалось прочитать видео.'); return; }
+    let dur = 0;
+    try {
+      dur = await new Promise(function (res) {
+        const v = document.createElement('video'); v.preload = 'metadata';
+        v.onloadedmetadata = function () { res(v.duration || 0); };
+        v.onerror = function () { res(0); };
+        v.src = URL.createObjectURL(f);
+      });
+    } catch (e4) { dur = 0; }
+    ui.video = { data: d, dur: dur || 0, kind: 'video' };
+    const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML(); else render();
     return;
   }
   if (kind === 'msg') {

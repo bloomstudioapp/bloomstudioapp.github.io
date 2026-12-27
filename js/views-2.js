@@ -247,6 +247,9 @@ function chatAttachHTML() {
   if (ui.attach) {
     out += '<div class="attach-chip"><img src="' + ui.attach + '" alt="Прикреплённое фото"><span>Фото прикреплено</span><button type="button" data-action="msg-drop-attach" aria-label="Убрать фото">' + icon('close') + '</button></div>';
   }
+  if (ui.video) {
+    out += '<div class="attach-chip"><span>Видео · ' + fmtDur(ui.video.dur || 0) + '</span><button type="button" data-action="msg-drop-video" aria-label="Убрать видео">' + icon('close') + '</button></div>';
+  }
   const ref = ui.msgRef;
   if (ref) {
     const it = ref.type === 'product' ? state.products.find(p => p.id === ref.id) : ref.type === 'service' ? state.services.find(s => s.id === ref.id) : null;
@@ -320,7 +323,7 @@ function msgHTML(m, t) {
       inner += '<button class="ref" type="button" data-action="open-ref" data-kind="' + m.ref.type + '" data-id="' + it.id + '"><img src="' + imgSrc(img) + '" alt=""><span class="rt"><strong>' + esc(it.title) + '</strong><span>' + price + '</span></span></button>';
     }
   }
-  if (m.video) inner += circleVideoHTML(m, t);
+  if (m.video) inner += (m.videoKind === 'video' ? '<div class="bubble media video-msg"><video src="' + esc(m.video) + '" controls playsinline preload="metadata"></video></div>' : circleVideoHTML(m, t));
   if (m.image) {
     if (state.settings.eco && !m.revealed) {
       inner += '<button class="reveal" type="button" data-action="msg-reveal" data-id="' + m.id + '">' + icon('image') + '<span>Фото скрыто</span><span class="tiny">Нажмите, чтобы показать</span></button>';
@@ -344,7 +347,15 @@ function msgHTML(m, t) {
   if (m.text) meta += '<button class="msg-act" type="button" data-action="msg-copy" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Скопировать текст сообщения" title="Скопировать">' + icon('copy') + '</button>';
   if (own) meta += '<button class="msg-del" type="button" data-action="msg-delete" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Удалить сообщение" title="Удалить">' + icon('trash') + '</button>';
   meta += '</span>';
-  return '<div class="' + cls + '" id="msg-' + m.id + '">' + inner + meta + '</div>';
+  const rmap = (m.reactions && typeof m.reactions === 'object') ? m.reactions : {};
+  let rhtml = '';
+  Object.keys(rmap).forEach(function (em) {
+    const arr = Array.isArray(rmap[em]) ? rmap[em] : [];
+    if (!arr.length) return;
+    rhtml += '<button type="button" class="react-chip' + (arr.indexOf(me.id) !== -1 ? ' mine' : '') + '" data-action="msg-react" data-thread="' + t.id + '" data-id="' + m.id + '" data-emoji="' + esc(em) + '">' + esc(em) + '<b>' + arr.length + '</b></button>';
+  });
+  rhtml += '<details class="react-add"><summary aria-label="Добавить реакцию" title="Добавить реакцию">＋</summary><span class="react-menu">' + ['👍','❤️','😂','🔥','😮','🥰'].map(function (e) { return '<button type="button" data-action="msg-react" data-thread="' + t.id + '" data-id="' + m.id + '" data-emoji="' + e + '">' + e + '</button>'; }).join('') + '</span></details>';
+  return '<div class="' + cls + '" id="msg-' + m.id + '">' + inner + meta + '<div class="msg-reactions">' + rhtml + '</div></div>';
 }
 
 function chatPaneHTML(t) {
@@ -390,6 +401,7 @@ function chatPaneHTML(t) {
     '<div id="chat-emoji-slot">' + emojiPanelHTML() + '</div>' +
     '<form class="composer-bar" data-form="message" data-thread="' + t.id + '">' +
       '<label class="icon-btn plain attach-btn" title="Прикрепить фото"><input class="sr" type="file" accept="image/*" data-upload="msg" aria-label="Прикрепить фото"><span aria-hidden="true">' + icon('camera') + '</span></label>' +
+      '<label class="icon-btn plain attach-btn" title="Отправить видео (до 50 МБ)"><input class="sr" type="file" accept="video/*" data-upload="msgvideo" aria-label="Отправить видео"><span aria-hidden="true">' + icon('video') + '</span></label>' +
       '<div class="composer-field">' +
         '<textarea id="msg-input" rows="1" placeholder="Сообщение…" aria-label="Текст сообщения" maxlength="2000">' + esc(draft) + '</textarea>' +
         '<button class="icon-btn plain emoji-btn' + (ui.emojiOpen ? ' active' : '') + '" type="button" data-action="msg-emoji" aria-label="Смайлики и стикеры" aria-expanded="' + (ui.emojiOpen ? 'true' : 'false') + '" title="Смайлики и стикеры">' + icon('smile') + '</button>' +

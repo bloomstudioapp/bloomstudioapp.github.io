@@ -120,6 +120,8 @@ function applySnapshot(s) {
         id: m.id, from: m.sender_id, text: m.text || '', image: m.image_url || null,
         audio: m.audio_url || null, audioDur: m.audio_dur || 0,
         video: m.video_url || null, videoDur: m.video_dur || 0,
+        videoKind: m.video_kind || (m.video_url ? 'circle' : null),
+        reactions: (m.reactions && typeof m.reactions === 'object') ? m.reactions : {},
         ref: (m.ref_type && m.ref_id) ? { type: m.ref_type, id: m.ref_id } : null,
         reply: m.reply || null,
         at: at, status: 'sent',
@@ -513,6 +515,7 @@ const Backend = {
       conversation_id: threadId, sender_id: me, text: m.text || '', image_url: image_url,
       audio_url: audio_url, audio_dur: (m.voice && m.voice.dur) ? Math.round(m.voice.dur) : null,
       video_url: video_url, video_dur: (m.video && m.video.dur) ? Math.round(m.video.dur) : null,
+      video_kind: m.video ? (m.video.kind || 'circle') : null,
       ref_type: (m.ref && m.ref.type) || null, ref_id: (m.ref && m.ref.id) || null,
       reply: m.reply || null
     };
