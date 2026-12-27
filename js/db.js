@@ -36,7 +36,7 @@ function translateDbError(err) {
 function fetchWithTimeout(input, init) {
   const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   let timer = null;
-  if (ctrl) timer = setTimeout(function () { try { ctrl.abort(); } catch (e) { /* ignore */ } }, 15000);
+  if (ctrl) timer = setTimeout(function () { try { ctrl.abort(); } catch (e) { /* ignore */ } }, 45000);
   const opts = Object.assign({}, init || {});
   if (ctrl && !opts.signal) opts.signal = ctrl.signal;
   return fetch(input, opts).then(function (res) {

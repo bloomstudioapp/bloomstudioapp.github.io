@@ -52,6 +52,7 @@ function shellView() {
       '<button class="icon-btn plain" type="button" data-action="toggle-theme" aria-label="' + tLabel + '" aria-pressed="' + (theme === 'dark') + '">' + icon(theme === 'dark' ? 'sun' : 'moon') + '</button>'
     : '<button class="icon-btn plain" type="button" data-nav="profile" aria-label="Профиль" title="Профиль">' + icon('user') + '</button>' +
       '<button class="icon-btn plain" type="button" data-nav="notifications" aria-label="Уведомления' + (un ? ', новых: ' + un : '') + '" title="Уведомления">' + icon('bell') + (un ? '<span class="badge">' + un + '</span>' : '') + '</button>' +
+      '<button class="icon-btn plain" type="button" data-nav="settings" aria-label="Настройки" title="Настройки">' + icon('settings') + '</button>' +
       '<button class="icon-btn plain" type="button" data-action="toggle-theme" aria-label="' + tLabel + '" aria-pressed="' + (theme === 'dark') + '">' + icon(theme === 'dark' ? 'sun' : 'moon') + '</button>';
 
   return '' +
