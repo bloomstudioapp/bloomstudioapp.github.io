@@ -7,6 +7,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -23,36 +24,25 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.google.firebase.FirebaseApp;
-import com.google.firebase.messaging.FirebaseMessaging;
-
-import org.json.JSONObject;
-
 import java.util.ArrayList;
 
 public class MainActivity extends Activity {
     private static final String APP_URL = "https://bloomstudioapp.github.io/";
     private WebView web;
-    private String fcmToken = "";
+    private boolean askedPermissions = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        try { createChannel(); } catch (Throwable ignored) { }
         try {
             setupWebView();
         } catch (Throwable t) {
             web = null;
             showFallback();
         }
-        try { createChannel(); } catch (Throwable ignored) { }
-        try { requestAppPermissions(); } catch (Throwable ignored) { }
         if (web != null) {
             try { openFromIntent(getIntent()); } catch (Throwable ignored) { }
-            try {
-                web.postDelayed(new Runnable() {
-                    @Override public void run() { initFcm(); }
-                }, 1200);
-            } catch (Throwable ignored) { }
         }
     }
 
@@ -84,6 +74,14 @@ public class MainActivity extends Activity {
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Throwable e) { /* ignore */ }
                 return true;
             }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (!askedPermissions) {
+                    askedPermissions = true;
+                    requestAppPermissions();
+                }
+            }
         });
 
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
@@ -112,36 +110,14 @@ public class MainActivity extends Activity {
     }
 
     private void requestAppPermissions() {
-        ArrayList<String> list = new ArrayList<>();
-        list.add(Manifest.permission.CAMERA);
-        list.add(Manifest.permission.RECORD_AUDIO);
-        if (Build.VERSION.SDK_INT >= 33) list.add(Manifest.permission.POST_NOTIFICATIONS);
-        requestPermissions(list.toArray(new String[0]), 101);
-    }
-
-    private void initFcm() {
         try {
-            FirebaseApp app = FirebaseApp.getApps(this).isEmpty()
-                ? FirebaseApp.initializeApp(this)
-                : FirebaseApp.getInstance();
-            if (app == null) return;
-            FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
-                try {
-                    if (task.isSuccessful() && task.getResult() != null) {
-                        fcmToken = task.getResult();
-                        getSharedPreferences("bloom", 0).edit().putString("fcm_token", fcmToken).apply();
-                        runOnUiThread(() -> pushTokenToWeb(fcmToken));
-                    }
-                } catch (Throwable ignored) { }
-            });
-        } catch (Throwable ignored) { }
-    }
-
-    private void pushTokenToWeb(String token) {
-        if (web == null || token == null || token.isEmpty()) return;
-        try {
-            String js = "window.__androidFcmToken && window.__androidFcmToken(" + JSONObject.quote(token) + ")";
-            web.evaluateJavascript(js, null);
+            ArrayList<String> list = new ArrayList<>();
+            if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) list.add(Manifest.permission.CAMERA);
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) list.add(Manifest.permission.RECORD_AUDIO);
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                list.add(Manifest.permission.POST_NOTIFICATIONS);
+            }
+            if (!list.isEmpty()) requestPermissions(list.toArray(new String[0]), 101);
         } catch (Throwable ignored) { }
     }
 
@@ -160,13 +136,6 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         openFromIntent(intent);
-        pushTokenToWeb(fcmToken);
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        pushTokenToWeb(fcmToken);
     }
 
     private void createChannel() {
@@ -202,10 +171,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String getFcmToken() {
-            if (fcmToken != null && !fcmToken.isEmpty()) return fcmToken;
-            try { return getSharedPreferences("bloom", 0).getString("fcm_token", ""); } catch (Throwable e) { return ""; }
-        }
+        public String getFcmToken() { return ""; }
 
         @JavascriptInterface
         public String platform() { return "android"; }
