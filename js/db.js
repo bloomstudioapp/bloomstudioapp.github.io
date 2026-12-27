@@ -36,7 +36,9 @@ function translateDbError(err) {
 function fetchWithTimeout(input, init) {
   const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   let timer = null;
-  if (ctrl) timer = setTimeout(function () { try { ctrl.abort(); } catch (e) { /* ignore */ } }, 45000);
+  const reqUrl = typeof input === 'string' ? input : ((input && input.url) || '');
+  const isStorageUpload = /\/storage\/v1\/object\//.test(reqUrl);
+  if (ctrl) timer = setTimeout(function () { try { ctrl.abort(); } catch (e) { /* ignore */ } }, isStorageUpload ? 300000 : 45000);
   const opts = Object.assign({}, init || {});
   if (ctrl && !opts.signal) opts.signal = ctrl.signal;
   return fetch(input, opts).then(function (res) {
@@ -111,7 +113,10 @@ function applySnapshot(s) {
     readsBy[r.conversation_id] = readsBy[r.conversation_id] || {};
     readsBy[r.conversation_id][r.user_id] = Date.parse(r.last_read_at) || 0;
   });
-  const threads = (s.conversations || []).filter(c => c.user_a === meId || c.user_b === meId).map(c => {
+  const cmBy = groupBy(s.conversation_members || [], 'conversation_id');
+  const threads = (s.conversations || []).filter(c => c.kind === 'group' ? (cmBy[c.id] || []).some(x => x.user_id === meId) : (c.user_a === meId || c.user_b === meId)).map(c => {
+    const isGroup = c.kind === 'group';
+    const groupMembers = cmBy[c.id] || [];
     const peerId = c.user_a === meId ? c.user_b : c.user_a;
     const convReads = readsBy[c.id] || {};
     const msgs = (msgsBy[c.id] || []).map(m => {
@@ -130,7 +135,8 @@ function applySnapshot(s) {
     });
     const lastRead = convReads[meId] || 0;
     const unread = msgs.filter(m => m.from !== meId && m.at > lastRead).length;
-    return { id: c.id, participants: [c.user_a, c.user_b], messages: msgs, unread: unread ? { [meId]: unread } : {} };
+    const participantIds = isGroup ? groupMembers.map(x => x.user_id) : [c.user_a, c.user_b];
+    return { id: c.id, kind: isGroup ? 'group' : 'private', title: c.title || 'Группа', avatarUrl: c.avatar_url || null, ownerId: c.owner_id || null, groupMembers: groupMembers.map(x => ({ userId: x.user_id, role: x.role || 'member' })), admins: groupMembers.filter(x => x.role === 'admin' || x.role === 'owner').map(x => x.user_id), wallType: c.wall_type || null, wallValue: c.wall_value || null, participants: participantIds, messages: msgs, unread: unread ? { [meId]: unread } : {} };
   });
   const notifications = (s.notifications || []).map(n => ({ id: n.id, userId: n.user_id, type: n.type, actorId: n.actor_id || null, text: n.text || '', link: n.link || null, read: !!n.read, at: Date.parse(n.created_at) || now }));
   const reports = (s.reports || []).map(r => ({ id: r.id, userId: r.user_id, kind: r.target_type, targetId: r.target_id, reason: r.reason, comment: r.comment || '', at: Date.parse(r.created_at) || now }));
@@ -328,6 +334,7 @@ const Backend = {
       order_events: c.from('order_events').select('*').order('created_at', { ascending: true }).limit(3000),
       reviews: c.from('reviews').select('*').order('created_at', { ascending: false }).limit(1000),
       conversations: c.from('conversations').select('*').order('created_at', { ascending: false }).limit(200),
+      conversation_members: c.from('conversation_members').select('*'),
       messages: c.from('messages').select('*').order('created_at', { ascending: true }).limit(3000),
       reads: c.from('conversation_reads').select('*'),
       notifications: c.from('notifications').select('*').eq('user_id', me).order('created_at', { ascending: false }).limit(100),
@@ -425,7 +432,7 @@ const Backend = {
 
   subscribe() {
     if (this.channel || !this.client || this.mode !== 'supabase') return;
-    const tables = ['profiles', 'follows', 'posts', 'post_likes', 'comments', 'saved_posts', 'stories', 'works', 'products', 'services', 'orders', 'order_events', 'reviews', 'conversations', 'messages', 'conversation_reads', 'notifications', 'wishes', 'pools', 'pool_members', 'barter_items', 'barter_offers', 'auctions', 'auction_bids', 'passports', 'whispers', 'gift_wishes', 'gift_pledges', 'theme_votes'];
+    const tables = ['profiles', 'follows', 'posts', 'post_likes', 'comments', 'saved_posts', 'stories', 'works', 'products', 'services', 'orders', 'order_events', 'reviews', 'conversations', 'conversation_members', 'messages', 'conversation_reads', 'notifications', 'wishes', 'pools', 'pool_members', 'barter_items', 'barter_offers', 'auctions', 'auction_bids', 'passports', 'whispers', 'gift_wishes', 'gift_pledges', 'theme_votes'];
     try {
       let ch = this.client.channel('bloom-sync');
       tables.forEach(t => { ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => this.scheduleReload()); });
@@ -522,8 +529,7 @@ const Backend = {
     const res = await c.from('messages').insert(row);
     if (res.error) throw new Error(translateDbError(res.error));
     const t = state.threads.find(x => x.id === threadId);
-    const peerId = t ? t.participants.find(p => p !== me) : null;
-    if (peerId) this.notify(peerId, 'messages', 'прислал вам сообщение.', 'messages/' + threadId).catch(() => { });
+    if (t) t.participants.filter(p => p !== me).forEach(pid => this.notify(pid, 'messages', 'прислал вам сообщение.', 'messages/' + threadId).catch(() => { }));
   }
 };
 

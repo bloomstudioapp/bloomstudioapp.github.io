@@ -674,8 +674,9 @@ button.notif:hover{background:var(--surface-2)}
   .bottom-nav a.create-nav .plus-wrap{
     width:40px;height:28px;border-radius:10px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;
   }
-  .bottom-nav a.create-nav .plus-wrap .ic{width:19px;height:19px;stroke-width:2.2}
+  .bottom-nav a.create-nav .plus-wrap .ic{width:19px;height:19px;stroke-width:2.2;color:var(--accent-ink)!important}
   .bottom-nav a.create-nav.active .plus-wrap{filter:brightness(1.06)}
+  .bottom-nav a.create-nav.active .plus-wrap .ic{color:var(--accent-ink)!important}
   .container{padding:22px 22px 96px}
   .toast-root{bottom:calc(var(--bottom-h) + 16px)}
   .auth-wrap{grid-template-columns:1fr}
