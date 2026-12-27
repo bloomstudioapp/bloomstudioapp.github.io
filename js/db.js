@@ -489,8 +489,10 @@ const Backend = {
     if (!this._visBound) {
       this._visBound = true;
       document.addEventListener('visibilitychange', () => {
+        try { if (this.mode === 'supabase' && state.currentUserId) this.touchLastSeen(); } catch (e) { /* ignore */ }
         try { if (document.visibilityState === 'visible' && state.currentUserId && this.mode === 'supabase' && !this._busy) this.refresh(); } catch (e) { /* ignore */ }
       });
+      window.addEventListener('pagehide', () => { try { if (this.mode === 'supabase' && state.currentUserId) this.touchLastSeen(); } catch (e) { /* ignore */ } });
     }
   },
   unsubscribe() {

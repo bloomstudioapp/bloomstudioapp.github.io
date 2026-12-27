@@ -253,6 +253,7 @@ function threadItemHTML(t) {
   return '<a class="thread' + (ui.param === t.id ? ' active' : '') + (cp.pinned ? ' pinned' : '') + (cp.muted ? ' muted' : '') + '" href="#/messages/' + t.id + '" data-nav="messages/' + t.id + '"' + (ui.param === t.id ? ' aria-current="page"' : '') + '>' +
     avatar(peer, 44) +
     '<span class="who"><strong>' + (cp.pinned ? '📌 ' : '') + esc(peer.name) + (cp.muted ? ' 🔕' : '') + (t.kind === 'group' ? '' : presenceDotHTML(peer.id)) + (un ? '<span class="badge">' + un + '</span>' : '') + '<time>' + (m ? timeAgo(m.at) : '') + '</time></strong>' +
+    (t.kind === 'group' ? '' : '<span class="thread-presence' + (userOnline(peer.id) ? ' on' : '') + '" data-presence-text-id="' + esc(peer.id) + '">' + esc(presenceLabel(peer.id)) + '</span>') +
     '<span class="prev' + (un ? ' unread' : '') + '">' + esc(prev) + '</span></span></a>';
 }
 
