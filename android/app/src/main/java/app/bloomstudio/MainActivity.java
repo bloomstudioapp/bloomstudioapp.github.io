@@ -27,8 +27,6 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.google.firebase.FirebaseApp;
-import com.google.firebase.messaging.FirebaseMessaging;
 
 import java.util.ArrayList;
 
@@ -194,25 +192,7 @@ public class MainActivity extends Activity {
         openFromIntent(intent);
     }
 
-    private void startFcm() {
-        if (fcmStarted) return;
-        fcmStarted = true;
-        try { fcmToken = getSharedPreferences("bloom", 0).getString("fcm_token", ""); } catch (Throwable ignored) { }
-        pushTokenToWeb(fcmToken);
-        try {
-            try { if (FirebaseApp.getApps(this).isEmpty()) FirebaseApp.initializeApp(this); } catch (Throwable ignored) { }
-            if (FirebaseApp.getApps(this).isEmpty()) return;
-            FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
-                try {
-                    if (task.isSuccessful() && task.getResult() != null) {
-                        fcmToken = task.getResult();
-                        getSharedPreferences("bloom", 0).edit().putString("fcm_token", fcmToken).apply();
-                        runOnUiThread(() -> pushTokenToWeb(fcmToken));
-                    }
-                } catch (Throwable ignored) { }
-            });
-        } catch (Throwable ignored) { }
-    }
+    private void startFcm() { /* FCM disabled for stable launch */ }
 
     private void pushTokenToWeb(String token) {
         if (web == null || token == null || token.isEmpty()) return;
