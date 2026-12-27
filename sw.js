@@ -1,6 +1,6 @@
 /* Bloom Studio РІР‚вЂќ service worker: Р С•РЎвЂћР В»Р В°Р в„–Р Р…-Р С•Р В±Р С•Р В»Р С•РЎвЂЎР С”Р В° РЎРѓР В°Р в„–РЎвЂљР В°.
    Р С™РЎРЊРЎв‚¬Р С‘РЎР‚РЎС“Р ВµРЎвЂљ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎвЂћР В°Р в„–Р В»РЎвЂ№ РЎРѓР Р†Р С•Р ВµР С–Р С• origin; Р В·Р В°Р С—РЎР‚Р С•РЎРѓРЎвЂ№ Р С” Supabase Р С‘Р Т‘РЎС“РЎвЂљ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎвЂЎР ВµРЎР‚Р ВµР В· РЎРѓР ВµРЎвЂљРЎРЉ. */
-const CACHE = 'bloom-studio-shell-v208';
+const CACHE = 'bloom-studio-shell-v209';
 const SHELL = [
   './',
   './index.html',
@@ -52,24 +52,25 @@ self.addEventListener('fetch', function (event) {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // Supabase API, Storage, Realtime РІР‚вЂќ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎРѓР ВµРЎвЂљРЎРЉ
-
-  // Р РЋР Р…Р В°РЎвЂЎР В°Р В»Р В° РЎРѓР ВµРЎвЂљРЎРЉ (РЎРѓ Р С•Р В±РЎвЂ¦Р С•Р Т‘Р С•Р С HTTP-Р С”РЎРЊРЎв‚¬Р В°), Р С—РЎР‚Р С‘ Р С•РЎвЂљРЎРѓРЎС“РЎвЂљРЎРѓРЎвЂљР Р†Р С‘Р С‘ РЎРѓР Р†РЎРЏР В·Р С‘ РІР‚вЂќ Р С”РЎРЊРЎв‚¬: Р С•Р В±Р Р…Р С•Р Р†Р В»Р ВµР Р…Р С‘РЎРЏ РЎРѓР В°Р в„–РЎвЂљР В° Р С—РЎР‚Р С‘РЎвЂ¦Р С•Р Т‘РЎРЏРЎвЂљ РЎРѓРЎР‚Р В°Р В·РЎС“
-  event.respondWith(
-    fetch(new Request(req.url, { method: 'GET', cache: 'no-cache', credentials: 'same-origin' })).then(function (res) {
-      if (res && res.ok && res.type === 'basic') {
-        const copy = res.clone();
-        caches.open(CACHE).then(function (cache) { cache.put(req, copy); });
-      }
-      return res;
-    }).catch(function () {
-      return caches.match(req).then(function (hit) {
-        if (hit) return hit;
-        if (req.mode === 'navigate') return caches.match('./index.html');
-        return Response.error();
-      });
-    })
-  );
+  if (url.origin !== self.location.origin) return;
+  const netFetch = fetch(new Request(req.url, { method: 'GET', cache: 'no-cache', credentials: 'same-origin' })).then(function (res) {
+    if (res && res.ok && res.type === 'basic') {
+      const copy = res.clone();
+      caches.open(CACHE).then(function (cache) { cache.put(req, copy); });
+    }
+    return res;
+  });
+  event.waitUntil(netFetch.then(function () {}, function () {}));
+  if (req.mode === 'navigate') {
+    event.respondWith(netFetch.catch(function () {
+      return caches.match(req).then(function (hit) { return hit || caches.match('./index.html'); });
+    }));
+    return;
+  }
+  event.respondWith(caches.match(req).then(function (hit) {
+    if (hit) return hit;
+    return netFetch.catch(function () { return Response.error(); });
+  }));
 });
 
 /* Web Push: РЎС“Р Р†Р ВµР Т‘Р С•Р СР В»Р ВµР Р…Р С‘РЎРЏ Р С—РЎР‚Р С‘РЎвЂ¦Р С•Р Т‘РЎРЏРЎвЂљ, Р Т‘Р В°Р В¶Р Вµ Р С”Р С•Р С–Р Т‘Р В° Р С—РЎР‚Р С‘Р В»Р С•Р В¶Р ВµР Р…Р С‘Р Вµ Р В·Р В°Р С”РЎР‚РЎвЂ№РЎвЂљР С• */

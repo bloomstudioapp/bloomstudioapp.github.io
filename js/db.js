@@ -321,6 +321,7 @@ const Backend = {
   async loadSnapshot() {
     const c = this.client, me = state.currentUserId;
     if (!c || !me) return;
+    const self = this;
     const makeQueries = () => ({
       profiles: c.from('profiles').select('*').limit(300),
       follows: c.from('follows').select('*').limit(2000),
@@ -357,64 +358,82 @@ const Backend = {
       theme_votes: c.from('theme_votes').select('*').limit(2000)
     });
     const keys = Object.keys(makeQueries());
+    const CORE = ['profiles', 'follows', 'conversations', 'conversation_members', 'messages', 'reads', 'notifications', 'saved', 'stories', 'story_likes', 'story_views', 'posts'];
+    const coreKeys = keys.filter(k => CORE.indexOf(k) !== -1);
+    const otherKeys = keys.filter(k => CORE.indexOf(k) === -1);
     const snap = {}, errs = [];
     let cached = null;
     try { cached = JSON.parse(localStorage.getItem('bloom-snapshot-v1:' + me) || 'null'); } catch (e) { cached = null; }
     const run = async function (list) {
       if (!list.length) return [];
       const q = makeQueries();
-      const results = [];
+      const failed = [];
       for (let off = 0; off < list.length; off += 12) {
         const chunk = list.slice(off, off + 12);
         const part = await Promise.all(chunk.map(k => {
           try { return Promise.resolve(q[k]).catch(err => ({ error: { message: (err && err.message) || String(err) } })); }
           catch (err) { return Promise.resolve({ error: { message: (err && err.message) || String(err) } }); }
         }));
-        results.push.apply(results, part);
+        chunk.forEach(function (k, i) {
+          const r = part[i];
+          if (r && r.error) { failed.push(k); errs.push(k + ': ' + (r.error.message || String(r.error))); }
+          else snap[k] = (r && r.data) || [];
+        });
       }
-      const failed = [];
-      list.forEach(function (k, i) {
-        const r = results[i];
-        if (r && r.error) { failed.push(k); errs.push(k + ': ' + (r.error.message || String(r.error))); }
-        else snap[k] = (r && r.data) || [];
-      });
       return failed;
     };
-    let failed = await run(keys);
+    const build = function () {
+      const out = {};
+      let missing = 0;
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (snap[k] !== undefined) out[k] = snap[k];
+        else if (self._lastSnap && self._lastSnap[k] !== undefined) out[k] = self._lastSnap[k];
+        else if (cached && cached[k] !== undefined) out[k] = cached[k];
+        else {
+          out[k] = [];
+          if (CORE.indexOf(k) !== -1) missing++;
+        }
+      }
+      return { out: out, missing: missing };
+    };
+    if (cached && typeof cached === 'object') {
+      let anyCached = false;
+      keys.forEach(function (k) { if (cached[k] !== undefined) anyCached = true; });
+      if (anyCached) {
+        const pre = build();
+        applySnapshot(pre.out);
+        if (state.currentUserId && ui.view !== 'auth' && typeof render === 'function') { try { render(); } catch (e) { /* ignore */ } }
+      }
+    }
+    let failed = await run(coreKeys);
     for (let attempt = 0; attempt < 2 && failed.length; attempt++) {
       await new Promise(function (resolve) { setTimeout(resolve, 600 * (attempt + 1)); });
       failed = await run(failed);
     }
-    let missing = 0;
-    const critical = ['profiles', 'follows', 'conversations', 'messages'];
-    for (let i = 0; i < keys.length; i++) {
-      const k = keys[i];
-      if (snap[k] !== undefined) continue;
-      if (this._lastSnap && this._lastSnap[k] !== undefined) {
-        snap[k] = this._lastSnap[k];
-      } else if (cached && cached[k] !== undefined) {
-        snap[k] = cached[k];
-      } else {
-        snap[k] = [];
-        if (critical.indexOf(k) !== -1) missing++;
-      }
+    let built = build();
+    if (built.missing > 0) throw new Error('Не удалось загрузить основные данные' + (errs.length ? ': ' + errs[0] : '.'));
+    applySnapshot(built.out);
+    if (state.currentUserId && ui.view !== 'auth' && typeof render === 'function') { try { render(); } catch (e) { /* ignore */ } }
+    failed = await run(otherKeys);
+    for (let attempt = 0; attempt < 2 && failed.length; attempt++) {
+      await new Promise(function (resolve) { setTimeout(resolve, 600 * (attempt + 1)); });
+      failed = await run(failed);
     }
-    if (missing > 0 || (Object.keys(snap).length === 0)) {
-      throw new Error('Не удалось загрузить основные данные' + (errs.length ? ': ' + errs[0] : '.'));
-    }
-    this._lastSnap = snap;
-    this.lastError = errs.join('; ');
+    built = build();
+    self._lastSnap = built.out;
+    self.lastError = errs.join('; ');
     try {
       setTimeout(function () {
         try {
           const cache = {};
-          ['profiles', 'follows', 'conversations', 'messages', 'notifications', 'reads', 'saved'].forEach(function (k) { cache[k] = snap[k] || []; });
+          CORE.forEach(function (k) { cache[k] = built.out[k] || []; });
           localStorage.setItem('bloom-snapshot-v1:' + me, JSON.stringify(cache));
         } catch (e) { /* ignore */ }
       }, 1500);
     } catch (e) { /* ignore */ }
-    applySnapshot(snap);
-    this._liveReady = true;
+    applySnapshot(built.out);
+    self._liveReady = true;
   },
 
   async refresh() {
