@@ -190,6 +190,17 @@ function circleVideoHTML(m, t) {
     '<span class="cv-dur">' + fmtDur(dur) + '</span>' +
   '</button><button class="circle-speed" type="button" data-action="circle-speed" aria-label="Скорость кружков: ' + fmtSpeed(sp) + '" title="Скорость воспроизведения">' + fmtSpeed(sp) + '</button></div>';
 }
+function chatGalleryModalHTML(m) {
+  const t = state.threads.find(x => x.id === m.threadId);
+  if (!t) return modalHead('Фото и видео') + '<div class="modal-body"><p class="muted">Чат не найден.</p></div>';
+  const items = t.messages.filter(x => x.image || x.video).slice().reverse();
+  const rows = items.map(function (x) {
+    if (x.video) return '<video src="' + esc(x.video) + '" controls playsinline preload="metadata" style="width:100%;border-radius:12px;margin-bottom:10px"></video>';
+    return '<img src="' + esc(x.image) + '" alt="Фото из чата" loading="lazy" style="width:100%;border-radius:12px;margin-bottom:10px">';
+  }).join('');
+  return modalHead('Фото и видео') + '<div class="modal-body">' + (rows || '<p class="muted">Пока нет фото и видео.</p>') + '</div>';
+}
+
 function emojiPanelHTML() {
   if (!ui.emojiOpen) return '';
   const tab = ui.emojiTab === 'ny' ? 'ny' : (ui.emojiTab === 'photo' ? 'photo' : 'smile');
@@ -221,15 +232,20 @@ function updatePresenceUI() {
   } catch (e) { /* ignore */ }
 }
 
+function chatPrefs() { try { return JSON.parse(localStorage.getItem('bloom-chat-prefs') || '{}'); } catch (e) { return {}; } }
+function chatPref(id) { const p = chatPrefs(); return p[id] || {}; }
+function setChatPref(id, key, val) { const p = chatPrefs(); p[id] = p[id] || {}; p[id][key] = val; try { localStorage.setItem('bloom-chat-prefs', JSON.stringify(p)); } catch (e) { /* ignore */ } }
+
 function threadItemHTML(t) {
   const me = viewer(), peer = threadPeer(t), m = lastMsg(t);
   const un = (t.unread || {})[me.id] || 0;
   let prev = 'Нет сообщений';
   if (m) prev = (m.video ? 'Видеосообщение' : (m.audio ? 'Голосовое сообщение' : (m.image ? 'Фото' : (isNYSticker(m.text) ? m.text : (customStickerUrl(m.text) ? 'Стикер' : (m.text || 'Вложение'))))));
   if (m && m.from === me.id) prev = 'Вы: ' + prev;
-  return '<a class="thread' + (ui.param === t.id ? ' active' : '') + '" href="#/messages/' + t.id + '" data-nav="messages/' + t.id + '"' + (ui.param === t.id ? ' aria-current="page"' : '') + '>' +
+  const cp = chatPref(t.id);
+  return '<a class="thread' + (ui.param === t.id ? ' active' : '') + (cp.pinned ? ' pinned' : '') + (cp.muted ? ' muted' : '') + '" href="#/messages/' + t.id + '" data-nav="messages/' + t.id + '"' + (ui.param === t.id ? ' aria-current="page"' : '') + '>' +
     avatar(peer, 44) +
-    '<span class="who"><strong>' + esc(peer.name) + (t.kind === 'group' ? '' : presenceDotHTML(peer.id)) + (un ? '<span class="badge">' + un + '</span>' : '') + '<time>' + (m ? timeAgo(m.at) : '') + '</time></strong>' +
+    '<span class="who"><strong>' + (cp.pinned ? '📌 ' : '') + esc(peer.name) + (cp.muted ? ' 🔕' : '') + (t.kind === 'group' ? '' : presenceDotHTML(peer.id)) + (un ? '<span class="badge">' + un + '</span>' : '') + '<time>' + (m ? timeAgo(m.at) : '') + '</time></strong>' +
     '<span class="prev' + (un ? ' unread' : '') + '">' + esc(prev) + '</span></span></a>';
 }
 
@@ -294,7 +310,7 @@ function snippetHTML(text, q) {
 }
 function threadListHTML() {
   const me = meUser();
-  const threads = state.threads.filter(t => t.participants.includes(me.id)).sort((a, b) => lastAt(b) - lastAt(a));
+  const threads = state.threads.filter(t => t.participants.includes(me.id) && !!chatPref(t.id).archived === !!ui.msgArchive).sort((a, b) => (!!chatPref(b.id).pinned - !!chatPref(a.id).pinned) || (lastAt(b) - lastAt(a)));
   if (!threads.length) return '<p class="empty" style="margin:8px">Диалогов пока нет. Напишите автору из его профиля или карточки товара.</p>';
   return threads.map(threadItemHTML).join('');
 }
@@ -406,6 +422,10 @@ function chatPaneHTML(t) {
         '<div class="chat-menu-panel">' +
           '<label class="switch" title="Не загружать фото автоматически"><input type="checkbox" role="switch" data-setting="eco" ' + (state.settings.eco ? 'checked' : '') + ' aria-label="Экономный режим"><span class="track"></span>Экономный режим</label>' +
           '<label class="switch" title="Проверить поведение при отсутствии сети"><input type="checkbox" role="switch" data-setting="offline" ' + (offline ? 'checked' : '') + ' aria-label="Нет сети (демо)"><span class="track"></span>Нет сети</label>' +
+          '<button class="menu-item" type="button" data-action="chat-pin" data-thread="' + t.id + '">' + (chatPref(t.id).pinned ? 'Открепить чат' : 'Закрепить чат') + '</button>' +
+          '<button class="menu-item" type="button" data-action="chat-mute" data-thread="' + t.id + '">' + (chatPref(t.id).muted ? 'Включить звук' : 'Без звука') + '</button>' +
+          '<button class="menu-item" type="button" data-action="chat-archive" data-thread="' + t.id + '">' + (chatPref(t.id).archived ? 'Вернуть из архива' : 'В архив') + '</button>' +
+          '<button class="menu-item" type="button" data-action="chat-gallery" data-thread="' + t.id + '">Фото и видео (' + t.messages.filter(function (mm) { return mm.image || mm.video; }).length + ')</button>' +
           (isGroup ? '<button class="menu-item" type="button" data-action="group-info" data-thread="' + t.id + '">Участники (' + ((t.groupMembers || []).length) + ')</button>' +
             (canManageGroup ? '<button class="menu-item" type="button" data-action="group-rename" data-thread="' + t.id + '">Переименовать</button>' : '') +
             (canManageGroup ? '<button class="menu-item" type="button" data-action="group-add" data-thread="' + t.id + '">Добавить участника</button>' : '') +
@@ -419,6 +439,7 @@ function chatPaneHTML(t) {
     wallVideo + '<div class="chat-scroll' + (wallStyle ? ' has-wall' : '') + '" id="chat-scroll"' + (wallStyle ? ' style="' + wallStyle + '"' : '') + '>' + (t.messages.length ? list : '<div class="chat-empty">' + icon('chat') + '<strong>Начните разговор</strong><span>Напишите автору первым — сообщение появится здесь.</span></div>') + '</div>' +
     '<div id="chat-attach">' + chatAttachHTML() + '</div>' +
     '<div id="chat-emoji-slot">' + emojiPanelHTML() + '</div>' +
+    '<div class="quick-replies"><button type="button" data-action="msg-quick" data-text="Привет! 👋">Привет! 👋</button><button type="button" data-action="msg-quick" data-text="Спасибо!">Спасибо!</button><button type="button" data-action="msg-quick" data-text="Скоро отвечу 🙂">Скоро отвечу 🙂</button></div>' +
     '<form class="composer-bar" data-form="message" data-thread="' + t.id + '">' +
       '<label class="icon-btn plain attach-btn" title="Прикрепить фото"><input class="sr" type="file" accept="image/*" data-upload="msg" aria-label="Прикрепить фото"><span aria-hidden="true">' + icon('camera') + '</span></label>' +
       '<label class="icon-btn plain attach-btn" title="Отправить видео (до 50 МБ)"><input class="sr" type="file" accept="video/*" data-upload="msgvideo" aria-label="Отправить видео"><span aria-hidden="true">' + icon('video') + '</span></label>' +
@@ -450,7 +471,7 @@ function messagesView() {
       '<div class="page-head"><div><h1>Сообщения</h1><p class="sub">Переписка внутри Bloom Studio. Поиск идёт по всем диалогам; при слабой сети сообщения ждут в очереди на устройстве.</p></div><button class="btn primary sm" type="button" data-action="group-new">Новая группа</button></div>' +
       '<div class="card msg-layout' + (active ? ' has-thread' : '') + '">' +
         '<aside class="threads" aria-label="Диалоги">' +
-          '<div class="threads-head">Диалоги</div>' +
+          '<div class="threads-head">Диалоги <button class="btn ghost sm" type="button" data-action="chat-archive-toggle">' + (ui.msgArchive ? 'Все чаты' : 'Архив') + '</button></div>' +
           '<div class="threads-search">' + icon('search') + '<input id="msg-search" type="search" placeholder="Поиск по сообщениям" aria-label="Поиск по сообщениям" autocomplete="off" value="' + esc(ui.msgQuery || '') + '"></div>' +
           '<div class="thread-list" id="thread-results" aria-live="polite">' + (searching ? msgSearchResultsHTML() : threadListHTML()) + '</div>' +
         '</aside>' +

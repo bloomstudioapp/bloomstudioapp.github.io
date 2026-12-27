@@ -234,6 +234,7 @@ function renderModal() {
   else if (m.type === 'notif-prompt') html = notifPromptModalHTML(m);
   else if (m.type === 'follows') html = followsModalHTML(m);
   else if (m.type === 'chat-theme') html = chatThemeModalHTML(m);
+  else if (m.type === 'chat-gallery') html = chatGalleryModalHTML(m);
   else if (m.type === 'video-note') html = videoNoteModalHTML(m);
   else if (m.type === 'circle-view') html = circleViewModalHTML(m);
   else if (m.type === 'status') html = statusModalHTML();

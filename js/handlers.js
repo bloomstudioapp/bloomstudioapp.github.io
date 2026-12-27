@@ -1299,6 +1299,12 @@ const ACTIONS = {
     ui.video = null;
     const box = $('#chat-attach'); if (box) box.innerHTML = chatAttachHTML();
   },
+  'chat-pin'(el) { const id = el.dataset.thread; const on = !chatPref(id).pinned; setChatPref(id, 'pinned', on); render(); toast(on ? 'Чат закреплён.' : 'Чат откреплён.'); },
+  'chat-mute'(el) { const id = el.dataset.thread; const on = !chatPref(id).muted; setChatPref(id, 'muted', on); render(); toast(on ? 'Уведомления чата отключены.' : 'Уведомления чата включены.'); },
+  'chat-archive'(el) { const id = el.dataset.thread; const on = !chatPref(id).archived; setChatPref(id, 'archived', on); if (on && ui.param === id) { ui.param = null; if (ui.view === 'messages') go('messages'); } render(); toast(on ? 'Чат в архиве.' : 'Чат возвращён из архива.'); },
+  'chat-archive-toggle'() { ui.msgArchive = !ui.msgArchive; render(); },
+  'chat-gallery'(el) { ui.modal = { type: 'chat-gallery', threadId: el.dataset.thread, label: 'Фото и видео' }; renderModal(); },
+  'msg-quick'(el) { const ta = document.getElementById('msg-input'); if (ta) { ta.value = el.dataset.text || ''; try { ta.focus(); } catch (e) { /* ignore */ } } },
   'msg-copy'(el) {
     const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
     const m = t.messages.find(x => x.id === el.dataset.id); if (!m || !m.text) return;
