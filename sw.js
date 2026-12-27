@@ -1,6 +1,6 @@
 /* Bloom Studio РІР‚вЂќ service worker: Р С•РЎвЂћР В»Р В°Р в„–Р Р…-Р С•Р В±Р С•Р В»Р С•РЎвЂЎР С”Р В° РЎРѓР В°Р в„–РЎвЂљР В°.
    Р С™РЎРЊРЎв‚¬Р С‘РЎР‚РЎС“Р ВµРЎвЂљ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎвЂћР В°Р в„–Р В»РЎвЂ№ РЎРѓР Р†Р С•Р ВµР С–Р С• origin; Р В·Р В°Р С—РЎР‚Р С•РЎРѓРЎвЂ№ Р С” Supabase Р С‘Р Т‘РЎС“РЎвЂљ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎвЂЎР ВµРЎР‚Р ВµР В· РЎРѓР ВµРЎвЂљРЎРЉ. */
-const CACHE = 'bloom-studio-shell-v216';
+const CACHE = 'bloom-studio-shell-v217';
 const SHELL = [
   './',
   './index.html',
@@ -61,15 +61,12 @@ self.addEventListener('fetch', function (event) {
     return res;
   });
   event.waitUntil(netFetch.then(function () {}, function () {}));
-  if (req.mode === 'navigate') {
-    event.respondWith(netFetch.catch(function () {
-      return caches.match(req).then(function (hit) { return hit || caches.match('./index.html'); });
-    }));
-    return;
-  }
   event.respondWith(caches.match(req).then(function (hit) {
     if (hit) return hit;
-    return netFetch.catch(function () { return Response.error(); });
+    return netFetch.catch(function () {
+      if (req.mode === 'navigate') return caches.match('./index.html');
+      return Response.error();
+    });
   }));
 });
 

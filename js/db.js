@@ -423,25 +423,31 @@ const Backend = {
     if (built.missing > 0) throw new Error('Не удалось загрузить основные данные' + (errs.length ? ': ' + errs[0] : '.'));
     applySnapshot(built.out);
     if (state.currentUserId && ui.view !== 'auth' && typeof render === 'function') { try { render(); } catch (e) { /* ignore */ } }
-    failed = await run(otherKeys);
-    for (let attempt = 0; attempt < 2 && failed.length; attempt++) {
-      await new Promise(function (resolve) { setTimeout(resolve, 600 * (attempt + 1)); });
-      failed = await run(failed);
-    }
-    built = build();
-    self._lastSnap = built.out;
-    self.lastError = errs.join('; ');
-    try {
-      setTimeout(function () {
-        try {
-          const cache = {};
-          CORE.concat(['music_tracks', 'post_views']).forEach(function (k) { cache[k] = built.out[k] || []; });
-          localStorage.setItem('bloom-snapshot-v1:' + me, JSON.stringify(cache));
-        } catch (e) { /* ignore */ }
-      }, 1500);
-    } catch (e) { /* ignore */ }
-    applySnapshot(built.out);
+    const seq = (self._snapSeq = (self._snapSeq || 0) + 1);
     self._liveReady = true;
+    const finishBackground = async function () {
+      let failed = await run(otherKeys);
+      for (let attempt = 0; attempt < 2 && failed.length; attempt++) {
+        await new Promise(function (resolve) { setTimeout(resolve, 600 * (attempt + 1)); });
+        failed = await run(failed);
+      }
+      if (seq !== self._snapSeq || state.currentUserId !== me) return;
+      const finalSnap = build();
+      self._lastSnap = finalSnap.out;
+      self.lastError = errs.join('; ');
+      try {
+        setTimeout(function () {
+          try {
+            const cache = {};
+            CORE.concat(['music_tracks', 'post_views']).forEach(function (k) { cache[k] = finalSnap.out[k] || []; });
+            localStorage.setItem('bloom-snapshot-v1:' + me, JSON.stringify(cache));
+          } catch (e) { /* ignore */ }
+        }, 1500);
+      } catch (e) { /* ignore */ }
+      applySnapshot(finalSnap.out);
+      if (state.currentUserId && ui.view !== 'auth' && typeof render === 'function') { try { render(); } catch (e) { /* ignore */ } }
+    };
+    setTimeout(function () { finishBackground().catch(function () {}); }, 0);
   },
 
   async refresh() {
