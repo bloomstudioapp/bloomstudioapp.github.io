@@ -462,6 +462,30 @@ function uploadBox(kind, multiple, title, sub, id) {
   return '<label class="upload" for="' + id + '">' + icon('image') + '<strong>' + esc(title) + '</strong><span>' + esc(sub) + '</span>' +
     '<input id="' + id + '" type="file" accept="image/*" ' + (multiple ? 'multiple ' : '') + 'data-upload="' + kind + '" aria-label="' + esc(title) + '"></label>';
 }
+function storyMusicSuggestHTML(d) {
+  const tracks = state.musicTracks || [];
+  if (!tracks.length) return '<div class="hint" style="margin-top:8px">В библиотеке пока нет треков — загрузите свой, и система начнёт сама предлагать музыку для историй.</div>';
+  const words = String((d && d.caption) || '').toLowerCase().split(/[^a-zа-яё0-9]+/i).filter(w => w.length > 2);
+  const score = function (t) {
+    const text = ((t.title || '') + ' ' + (t.artist || '')).toLowerCase();
+    let n = 0; words.forEach(function (w) { if (text.indexOf(w) !== -1) n += 2; });
+    return n;
+  };
+  const sorted = tracks.slice().sort(function (a, b) { return score(b) - score(a) || (b.at || 0) - (a.at || 0); });
+  const offset = ui.musicSuggestPage || 0;
+  const picks = [];
+  for (let i = 0; i < Math.min(6, sorted.length); i++) picks.push(sorted[(i + offset) % sorted.length]);
+  const current = (d && d.musicLabel) || '';
+  return '<div class="music-suggest" style="margin-top:12px">' +
+    '<div class="small muted" style="margin-bottom:6px">' + (words.length ? 'Подобрано для вашей истории' : 'Система предлагает из библиотеки') + '</div>' +
+    '<div class="chips" style="gap:6px">' + picks.map(function (tr) {
+      const label = (tr.artist ? tr.artist + ' — ' : '') + tr.title;
+      return '<button type="button" class="chip' + (current === label ? ' accent' : '') + '" data-action="story-music-pick" data-label="' + esc(label) + '">♪ ' + esc(label) + '</button>';
+    }).join('') + '</div>' +
+    (sorted.length > 6 ? '<button type="button" class="btn ghost sm" style="margin-top:8px" data-action="story-music-more">Другие варианты</button>' : '') +
+    '</div>';
+}
+
 function createView() {
   const tab = ui.createTab || 'post';
   const d = formDrafts[tab] || {};
@@ -491,6 +515,7 @@ function createView() {
       '<div class="field"><span class="lbl">Фото истории<span class="req" aria-hidden="true">*</span></span>' + uploadBox('story', false, 'Выберите одно фото', 'История показывается в ленте сверху и хранится 24 часа · можно перетащить файл', 'f-story-files') + '<div id="pending-thumbs">' + thumbsHTML() + '</div></div>' +
       '<div class="field"><label for="f-story-cap">Подпись<span class="char-count" data-for="f-story-cap" id="count-f-story-cap"></span></label><input id="f-story-cap" type="text" placeholder="Коротко о кадре" maxlength="90" value="' + esc(d.caption || '') + '"></div>' +
       '<div class="field"><label for="f-story-music">Музыка</label><input id="f-story-music" type="text" list="f-story-music-list" placeholder="Начните вводить исполнителя или название" value="' + esc(d.musicLabel || '') + '" autocomplete="off"><datalist id="f-story-music-list">' + (state.musicTracks || []).map(function (tr) { var label = (tr.artist ? tr.artist + ' — ' : '') + tr.title; return '<option value="' + esc(label) + '"></option>'; }).join('') + '</datalist><span class="hint">Выберите трек из списка или загрузите свой файл — он появится в библиотеке.</span><div class="form-actions" style="margin-top:8px"><label class="btn ghost sm">' + icon('plus') + 'Загрузить трек<input class="sr" type="file" accept="audio/*" data-upload="music" aria-label="Загрузить трек"></label><button class="btn ghost sm" type="button" data-action="story-music-clear">Убрать музыку</button></div></div>' +
+      storyMusicSuggestHTML(d) +
       '<div class="form-actions"><button class="btn primary" type="submit">Добавить историю</button><button class="btn ghost" type="button" data-action="reset-form">Очистить</button>' + draftStatusHTML() + '</div>' +
       '</form>';
   } else if (tab === 'product') {

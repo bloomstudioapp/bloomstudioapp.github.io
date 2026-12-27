@@ -917,7 +917,14 @@ const ACTIONS = {
   async 'like-post'(el) { if (!needAuth('Войдите, чтобы отмечать работы.')) return; await dbToggleLike(el.dataset.id); },
   'post-likes'(el) { ui.modal = { type: 'post-likes', id: el.dataset.id, label: 'Кто поставил лайк' }; renderModal(); },
   'post-views'(el) { ui.modal = { type: 'post-views', id: el.dataset.id, label: 'Кто посмотрел' }; renderModal(); },
-  'story-music-clear'() { const inp = document.getElementById('f-story-music'); if (inp) inp.value = ''; formDrafts.story.musicLabel = ''; persistFormDrafts(); },
+  'story-music-clear'() { const inp = document.getElementById('f-story-music'); if (inp) inp.value = ''; formDrafts.story.musicLabel = ''; persistFormDrafts(); render(); },
+  'story-music-pick'(el) {
+    const label = el.dataset.label || '';
+    const inp = document.getElementById('f-story-music'); if (inp) inp.value = label;
+    if (ui.view === 'create') { readCreateForm('story'); persistFormDrafts(); }
+    render(); toast(label ? ('Выбран трек: ' + label) : 'Музыка убрана.');
+  },
+  'story-music-more'() { ui.musicSuggestPage = (ui.musicSuggestPage || 0) + 6; render(); },
   async 'save-post'(el) { if (!needAuth('Войдите, чтобы сохранять публикации.')) return; await dbToggleSave(el.dataset.id); },
   'share-post'(el) {
     const link = 'bloom.studio/post/' + el.dataset.id;
