@@ -200,7 +200,8 @@ public class MainActivity extends Activity {
         try { fcmToken = getSharedPreferences("bloom", 0).getString("fcm_token", ""); } catch (Throwable ignored) { }
         pushTokenToWeb(fcmToken);
         try {
-            if (FirebaseApp.getApps(this).isEmpty()) FirebaseApp.initializeApp(this);
+            try { if (FirebaseApp.getApps(this).isEmpty()) FirebaseApp.initializeApp(this); } catch (Throwable ignored) { }
+            if (FirebaseApp.getApps(this).isEmpty()) return;
             FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
                 try {
                     if (task.isSuccessful() && task.getResult() != null) {
