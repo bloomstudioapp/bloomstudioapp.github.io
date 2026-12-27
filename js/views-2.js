@@ -229,7 +229,17 @@ function emojiPanelHTML() {
 
 function userOnline(id) { return !!(state.onlineUsers && state.onlineUsers.indexOf(id) !== -1); }
 function userLastSeen(id) { const u = (state.users || []).find(x => x.id === id); return (u && u.lastSeen) || 0; }
-function presenceLabel(id) { if (userOnline(id)) return 'в сети'; const t = userLastSeen(id); return (t && Date.now() - t < 7 * 86400000) ? ('был(а) ' + timeAgo(t)) : ''; }
+function presenceLabel(id) {
+  if (userOnline(id)) return 'в сети';
+  const t = userLastSeen(id); if (!t) return 'не в сети';
+  const d = new Date(t), now = new Date();
+  const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  const same = d.toDateString() === now.toDateString();
+  const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toDateString() === d.toDateString();
+  if (same) return 'был(а) сегодня в ' + hm;
+  if (yest) return 'был(а) вчера в ' + hm;
+  return 'был(а) ' + String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear() + ' в ' + hm;
+}
 function presenceDotHTML(id) { const on = userOnline(id); return '<span class="online-dot' + (on ? ' on' : '') + '" data-presence-id="' + esc(id) + '" title="' + (on ? 'В сети' : 'Не в сети') + '" aria-label="' + (on ? 'В сети' : 'Не в сети') + '"></span>'; }
 function presenceTextHTML(id) { const on = userOnline(id); const label = presenceLabel(id); return '<span class="presence-text' + (on ? ' on' : '') + '" data-presence-text-id="' + esc(id) + '">' + esc(label) + '</span>'; }
 function updatePresenceUI() {
@@ -425,7 +435,7 @@ function chatPaneHTML(t) {
     '<div class="chat-head">' +
       '<button class="icon-btn plain chat-back" type="button" data-nav="messages" aria-label="К списку диалогов">' + icon('arrow-left') + '</button>' +
       avatar(peer, 40) +
-      '<div class="who"><strong>' + esc(peer.name) + '</strong><span id="chat-sub" data-handle="@' + esc(peer.handle) + '" aria-live="polite"' + (typingOn ? ' class="typing"' : '') + '>' + (typingOn ? 'печатает…' : '@' + esc(peer.handle)) + '</span>' + (isGroup ? '' : presenceTextHTML(peer.id)) + '</div>' +
+      '<div class="who"><strong>' + esc(peer.name) + '</strong><span class="chat-status-line"><span id="chat-sub" data-handle="@' + esc(peer.handle) + '" aria-live="polite"' + (typingOn ? ' class="typing"' : '') + '>' + (typingOn ? 'печатает…' : '@' + esc(peer.handle)) + '</span>' + (isGroup ? '' : presenceTextHTML(peer.id)) + '</span></div>' +
       '<button class="icon-btn plain" type="button" data-action="call-audio" data-thread="' + t.id + '" aria-label="Аудиозвонок" title="Аудиозвонок">' + icon('phone') + '</button>' +
       '<button class="icon-btn plain" type="button" data-action="call-video" data-thread="' + t.id + '" aria-label="Видеозвонок" title="Видеозвонок">' + icon('video') + '</button>' +
       ((!isGroup || canManageGroup) ? '<button class="icon-btn plain" type="button" data-action="open-chat-theme" aria-label="Обои чата" title="Обои чата">' + icon('image') + '</button>' : '') +
