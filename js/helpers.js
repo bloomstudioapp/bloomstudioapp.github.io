@@ -594,3 +594,6 @@ function announceIncoming(msgs, notifs) {
     showBrowserNotification('Bloom Studio', n.text || 'Новое уведомление', n.link || '');
   }
 }
+
+/* native Android FCM token bridge */
+window.__androidFcmToken = function (token) { try { if (token && typeof dbSaveDeviceToken === 'function') dbSaveDeviceToken(token); } catch (e) { /* ignore */ } };
