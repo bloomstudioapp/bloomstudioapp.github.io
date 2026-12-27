@@ -322,11 +322,11 @@ const Backend = {
     const c = this.client, me = state.currentUserId;
     if (!c || !me) return;
     const makeQueries = () => ({
-      profiles: c.from('profiles').select('*').limit(1000),
-      follows: c.from('follows').select('*').limit(5000),
+      profiles: c.from('profiles').select('*').limit(300),
+      follows: c.from('follows').select('*').limit(2000),
       posts: c.from('posts').select('*').order('created_at', { ascending: false }).limit(300),
-      post_likes: c.from('post_likes').select('*').limit(5000),
-      comments: c.from('comments').select('*').order('created_at', { ascending: true }).limit(2000),
+      post_likes: c.from('post_likes').select('*').limit(2000),
+      comments: c.from('comments').select('*').order('created_at', { ascending: true }).limit(800),
       saved: c.from('saved_posts').select('*').eq('user_id', me),
       stories: c.from('stories').select('*').gt('expires_at', new Date().toISOString()),
       story_likes: c.from('story_likes').select('*'),
@@ -335,26 +335,26 @@ const Backend = {
       products: c.from('products').select('*').order('created_at', { ascending: false }).limit(500),
       services: c.from('services').select('*').order('created_at', { ascending: false }).limit(500),
       orders: c.from('orders').select('*').order('created_at', { ascending: false }).limit(500),
-      order_events: c.from('order_events').select('*').order('created_at', { ascending: true }).limit(3000),
+      order_events: c.from('order_events').select('*').order('created_at', { ascending: true }).limit(1000),
       reviews: c.from('reviews').select('*').order('created_at', { ascending: false }).limit(1000),
       conversations: c.from('conversations').select('*').order('created_at', { ascending: false }).limit(200),
       conversation_members: c.from('conversation_members').select('*'),
-      messages: c.from('messages').select('*').order('created_at', { ascending: true }).limit(3000),
+      messages: c.from('messages').select('*').order('created_at', { ascending: true }).limit(1200),
       reads: c.from('conversation_reads').select('*'),
       notifications: c.from('notifications').select('*').eq('user_id', me).order('created_at', { ascending: false }).limit(100),
       reports: c.from('reports').select('*').eq('user_id', me),
       wishes: c.from('wishes').select('*').order('created_at', { ascending: false }).limit(500),
       pools: c.from('pools').select('*').order('created_at', { ascending: false }).limit(200),
-      pool_members: c.from('pool_members').select('*').limit(2000),
+      pool_members: c.from('pool_members').select('*').limit(1000),
       barter_items: c.from('barter_items').select('*').order('created_at', { ascending: false }).limit(200),
-      barter_offers: c.from('barter_offers').select('*').limit(2000),
+      barter_offers: c.from('barter_offers').select('*').limit(1000),
       auctions: c.from('auctions').select('*').order('ends_at', { ascending: true }).limit(200),
-      auction_bids: c.from('auction_bids').select('*').order('created_at', { ascending: true }).limit(3000),
+      auction_bids: c.from('auction_bids').select('*').order('created_at', { ascending: true }).limit(1000),
       passports: c.from('passports').select('*').order('created_at', { ascending: false }).limit(500),
       whispers: c.from('whispers').select('*').order('created_at', { ascending: false }).limit(300),
       gift_wishes: c.from('gift_wishes').select('*').order('created_at', { ascending: false }).limit(300),
-      gift_pledges: c.from('gift_pledges').select('*').limit(2000),
-      theme_votes: c.from('theme_votes').select('*').limit(5000)
+      gift_pledges: c.from('gift_pledges').select('*').limit(1000),
+      theme_votes: c.from('theme_votes').select('*').limit(2000)
     });
     const keys = Object.keys(makeQueries());
     const snap = {}, errs = [];
@@ -446,7 +446,7 @@ const Backend = {
     if (!this._poll) {
       this._poll = setInterval(() => {
         try { if (this.mode === 'supabase' && state.currentUserId && document.visibilityState === 'visible' && !this._busy) this.refresh(); } catch (e) { /* ignore */ }
-      }, 30000);
+      }, 90000);
     }
     if (!this._visBound) {
       this._visBound = true;
@@ -469,7 +469,7 @@ const Backend = {
       this._timer = null;
       if (this.mode !== 'supabase' || !state.currentUserId || document.visibilityState !== 'visible' || this._busy) return;
       this.refresh();
-    }, 900);
+    }, 1800);
   },
   subscribeTyping() {
     if (this.typingChannel || !this.client || this.mode !== 'supabase') return;
