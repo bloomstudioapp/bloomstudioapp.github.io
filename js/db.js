@@ -90,19 +90,21 @@ function applySnapshot(s) {
     seenStories: p.id === meId ? localSeenStories.slice() : []
   }));
   const likesBy = groupBy(s.post_likes || [], 'post_id');
+  const postViewsBy = groupBy(s.post_views || [], 'post_id');
   const commentsBy = groupBy(s.comments || [], 'post_id');
   const posts = (s.posts || []).map(p => ({
     id: p.id, userId: p.user_id, text: p.text || '', images: Array.isArray(p.images) ? p.images : [],
     category: p.category || '', tags: Array.isArray(p.tags) ? p.tags : [], at: Date.parse(p.created_at) || Date.now(),
     visibility: p.visibility || 'all', themeKey: p.theme_key || null, beforeAfter: !!p.before_after,
     likes: (likesBy[p.id] || []).map(l => l.user_id),
+    views: (postViewsBy[p.id] || []).map(v => v.user_id),
     comments: (commentsBy[p.id] || []).map(c => ({ id: c.id, userId: c.user_id, text: c.text, at: Date.parse(c.created_at) || Date.now() }))
   }));
   const now = Date.now();
   const storyLikesBy = groupBy(s.story_likes || [], 'story_id');
   const storyViewsBy = groupBy(s.story_views || [], 'story_id');
   const stories = (s.stories || []).filter(x => !x.expires_at || Date.parse(x.expires_at) > now)
-    .map(st => ({ id: st.id, userId: st.user_id, ref: st.image_url, caption: st.caption || '', at: Date.parse(st.created_at) || now, likes: (storyLikesBy[st.id] || []).map(x => x.user_id), views: (storyViewsBy[st.id] || []).map(x => x.user_id) }));
+    .map(st => ({ id: st.id, userId: st.user_id, ref: st.image_url, caption: st.caption || '', at: Date.parse(st.created_at) || now, likes: (storyLikesBy[st.id] || []).map(x => x.user_id), views: (storyViewsBy[st.id] || []).map(x => x.user_id), music: st.music_url || null, musicTitle: st.music_title || '', musicArtist: st.music_artist || '' }));
   const works = (s.works || []).map(w => ({ id: w.id, userId: w.user_id, title: w.title, collection: w.collection || 'Без коллекции', category: w.category || '', desc: w.description || '', image: w.image_url, likes: w.likes || 0, at: Date.parse(w.created_at) || now }));
   const products = (s.products || []).map(p => ({ id: p.id, userId: p.user_id, title: p.title, desc: p.description || '', price: p.price, category: p.category || '', image: p.image_url, secret: !!p.secret, at: Date.parse(p.created_at) || now }));
   const services = (s.services || []).map(sv => ({ id: sv.id, userId: sv.user_id, title: sv.title, desc: sv.description || '', priceFrom: sv.price_from, priceTo: sv.price_to || null, term: sv.term || 'По договорённости', examples: Array.isArray(sv.examples) ? sv.examples : [], secret: !!sv.secret, at: Date.parse(sv.created_at) || now }));
@@ -146,6 +148,7 @@ function applySnapshot(s) {
   state.users = users; state.posts = posts; state.stories = stories; state.works = works; state.products = products;
   state.services = services; state.orders = orders; state.reviews = reviews; state.threads = threads; state.notifications = notifications;
   state.reports = reports;
+  state.musicTracks = (s.music_tracks || []).map(m => ({ id: m.id, title: m.title || 'Без названия', artist: m.artist || '', url: m.audio_url, at: Date.parse(m.created_at) || now }));
   state.wishes = (s.wishes || []).map(w => ({ id: w.id, userId: w.user_id, title: w.title, desc: w.description || '', budget: w.budget || 0, deadline: w.deadline || '', status: w.status || 'open', at: Date.parse(w.created_at) || now }));
   const pmm = groupBy(s.pool_members || [], 'pool_id');
   state.pools = (s.pools || []).map(x => ({ id: x.id, userId: x.user_id, title: x.title, desc: x.description || '', image: x.image_url || null, price: x.price || 0, target: x.target || 3, deadline: Date.parse(x.deadline) || 0, at: Date.parse(x.created_at) || now, members: (pmm[x.id] || []).map(m => m.user_id) }));
@@ -327,11 +330,13 @@ const Backend = {
       follows: c.from('follows').select('*').limit(2000),
       posts: c.from('posts').select('*').order('created_at', { ascending: false }).limit(300),
       post_likes: c.from('post_likes').select('*').limit(2000),
+      post_views: c.from('post_views').select('*'),
       comments: c.from('comments').select('*').order('created_at', { ascending: true }).limit(800),
       saved: c.from('saved_posts').select('*').eq('user_id', me),
       stories: c.from('stories').select('*').gt('expires_at', new Date().toISOString()),
       story_likes: c.from('story_likes').select('*'),
       story_views: c.from('story_views').select('*'),
+      music_tracks: c.from('music_tracks').select('*').order('created_at', { ascending: false }).limit(1000),
       works: c.from('works').select('*').order('created_at', { ascending: false }).limit(500),
       products: c.from('products').select('*').order('created_at', { ascending: false }).limit(500),
       services: c.from('services').select('*').order('created_at', { ascending: false }).limit(500),
@@ -660,6 +665,33 @@ async function dbToggleLike(postId) {
   save();
 }
 
+async function dbRecordPostView(postId) {
+  const me = meUser(), p = state.posts.find(x => x.id === postId); if (!me || !p) return;
+  p.views = p.views || [];
+  if (p.views.indexOf(me.id) !== -1) return;
+  p.views.push(me.id);
+  if (Backend.mode === 'supabase' && Backend.client) {
+    try { await Backend.client.from('post_views').upsert({ post_id: postId, user_id: me.id }, { onConflict: 'post_id,user_id', ignoreDuplicates: true }); } catch (e) { /* ignore */ }
+  }
+}
+
+async function dbUploadMusic(file) {
+  const me = meUser(); if (!me || !file) throw new Error('Выберите файл трека.');
+  if (Backend.mode !== 'supabase' || !Backend.client) throw new Error('Загрузка треков доступна после входа.');
+  const ext0 = (String(file.name || 'track.mp3').split('.').pop() || 'mp3').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'mp3';
+  const path = me.id + '/music/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext0;
+  const up = await Backend.client.storage.from('bloom').upload(path, file, { contentType: file.type || 'audio/mpeg', upsert: false, cacheControl: '31536000' });
+  if (up.error) throw new Error('Storage: ' + translateDbError(up.error));
+  const url = Backend.client.storage.from('bloom').getPublicUrl(path).data.publicUrl;
+  const base = String(file.name || 'Без названия').replace(/\.[^.]+$/, '').trim().slice(0, 120);
+  const parts = base.split(/\s+[-—–]\s+/);
+  const artist = parts.length > 1 ? parts[0].slice(0, 80) : '';
+  const title = (parts.length > 1 ? parts.slice(1).join(' - ') : base).slice(0, 120) || 'Без названия';
+  const res = await Backend.client.from('music_tracks').insert({ title: title, artist: artist, audio_url: url, created_by: me.id }).select().single();
+  if (res.error) throw new Error(translateDbError(res.error));
+  return { id: res.data.id, title: res.data.title, artist: res.data.artist || '', url: res.data.audio_url, at: Date.parse(res.data.created_at) || Date.now() };
+}
+
 async function dbRecordStoryView(storyId) {
   if (!storyId || Backend.mode !== 'supabase' || !Backend.client || !state.currentUserId) return;
   const st = state.stories.find(x => x.id === storyId); if (!st) return;
@@ -752,7 +784,7 @@ async function dbPublish(kind, data) {
       if (res.error) throw new Error(translateDbError(res.error));
     } else if (kind === 'story') {
       const url = await uploadImage(data.image, 'stories');
-      const res = await c.from('stories').insert({ user_id: me.id, image_url: url, caption: data.caption || '' });
+      const res = await c.from('stories').insert({ user_id: me.id, image_url: url, caption: data.caption || '', music_url: data.musicUrl || null, music_title: data.musicTitle || null, music_artist: data.musicArtist || null });
       if (res.error) throw new Error(translateDbError(res.error));
     } else if (kind === 'product') {
       const url = await uploadImage(data.image, 'products');
@@ -768,7 +800,7 @@ async function dbPublish(kind, data) {
     return;
   }
   if (kind === 'post') state.posts.unshift({ id: uid('p'), userId: me.id, text: data.text || '', images: (data.images || []).slice(), category: data.category || 'Иллюстрация', tags: data.tags || [], at: Date.now(), likes: [], comments: [], visibility: data.visibility || 'all', beforeAfter: !!data.beforeAfter, themeKey: data.themeKey || null });
-  else if (kind === 'story') state.stories.unshift({ id: uid('s'), userId: me.id, ref: data.image, caption: (data.caption || '').slice(0, 90), at: Date.now(), views: [] });
+  else if (kind === 'story') state.stories.unshift({ id: uid('s'), userId: me.id, ref: data.image, caption: (data.caption || '').slice(0, 90), at: Date.now(), views: [], music: data.musicUrl || null, musicTitle: data.musicTitle || '', musicArtist: data.musicArtist || '' });
   else if (kind === 'product') state.products.unshift({ id: uid('pr'), userId: me.id, title: data.title, price: data.price, category: data.category || 'Handmade', desc: data.desc || '', image: data.image, secret: !!data.secret, at: Date.now() });
   else if (kind === 'service') state.services.unshift({ id: uid('sv'), userId: me.id, title: data.title, desc: data.desc || '', priceFrom: data.priceFrom, priceTo: data.priceTo || null, term: data.term || 'По договорённости', examples: (data.examples || []).slice(0, 3), secret: !!data.secret, at: Date.now() });
   save();

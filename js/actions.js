@@ -221,6 +221,7 @@ function renderModal() {
   if (m.type === 'video-note' && root._open && root._modalRef === m) return;
   let html = '';
   if (m.type === 'post') html = postModalHTML(m.id);
+  else if (m.type === 'post-likes' || m.type === 'post-views') html = postPeopleModalHTML(m);
   else if (m.type === 'product') html = productModalHTML(m.id);
   else if (m.type === 'service') html = serviceModalHTML(m.id);
   else if (m.type === 'work') html = workModalHTML(m.id);
@@ -415,7 +416,10 @@ async function publishFromForm(kind, form) {
     doneText = 'Публикация вышла в ленту.'; target = 'home';
   } else if (kind === 'story') {
     if (!ui.pending.length) { toast('Выберите фото для истории.'); return; }
-    data = { image: ui.pending[0], caption: val('#f-story-cap').slice(0, 90) };
+    const musicLabel = val('#f-story-music');
+    const music = musicLabel ? (state.musicTracks || []).find(t => ((t.artist ? t.artist + ' — ' : '') + t.title) === musicLabel) : null;
+    if (musicLabel && !music) { toast('Выберите трек из списка или загрузите свой.'); const mEl = $('#f-story-music'); if (mEl) mEl.focus(); return; }
+    data = { image: ui.pending[0], caption: val('#f-story-cap').slice(0, 90), musicUrl: music ? music.url : null, musicTitle: music ? music.title : null, musicArtist: music ? music.artist : null };
     doneText = 'История добавлена в ленту.'; target = 'home';
   } else if (kind === 'product') {
     const title = val('#f-prod-title'), price = parseInt(val('#f-prod-price'), 10), desc = val('#f-prod-desc');

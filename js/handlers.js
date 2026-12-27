@@ -915,6 +915,9 @@ const ACTIONS = {
     go('create');
   },
   async 'like-post'(el) { if (!needAuth('Войдите, чтобы отмечать работы.')) return; await dbToggleLike(el.dataset.id); },
+  'post-likes'(el) { ui.modal = { type: 'post-likes', id: el.dataset.id, label: 'Кто поставил лайк' }; renderModal(); },
+  'post-views'(el) { ui.modal = { type: 'post-views', id: el.dataset.id, label: 'Кто посмотрел' }; renderModal(); },
+  'story-music-clear'() { const inp = document.getElementById('f-story-music'); if (inp) inp.value = ''; formDrafts.story.musicLabel = ''; persistFormDrafts(); },
   async 'save-post'(el) { if (!needAuth('Войдите, чтобы сохранять публикации.')) return; await dbToggleSave(el.dataset.id); },
   'share-post'(el) {
     const link = 'bloom.studio/post/' + el.dataset.id;
@@ -1928,6 +1931,20 @@ document.addEventListener('change', async function (e) {
     const kind = t.dataset.upload;
     const files = Array.from(t.files || []);
     t.value = '';
+    if (kind === 'music') {
+      if (!files[0]) return;
+      if (!needAuth('Войдите, чтобы загружать треки.')) return;
+      try {
+        if (ui.view === 'create') readCreateForm(ui.createTab);
+        toast('Загружаю трек…');
+        const tr = await dbUploadMusic(files[0]);
+        state.musicTracks = state.musicTracks || []; state.musicTracks.unshift(tr);
+        const label = (tr.artist ? tr.artist + ' — ' : '') + tr.title;
+        formDrafts.story.musicLabel = label; persistFormDrafts();
+        render(); toast('Трек добавлен в библиотеку.');
+      } catch (err) { toast('Не удалось загрузить трек: ' + ((err && err.message) || err)); }
+      return;
+    }
     await handleImageFiles(kind, files);
     return;
   }
@@ -2029,6 +2046,7 @@ function schedulePersistDrafts() {
 
 document.addEventListener('input', function (e) {
   const t = e.target;
+  if (t.id === 'f-story-music') { if (ui.view === 'create') { readCreateForm('story'); schedulePersistDrafts(); } return; }
   if (t.id === 'ideas-prompt') { ui.ideasQuery = t.value; return; }
   if (t.id === 'explore-search') {
     ui.exploreQuery = t.value;

@@ -331,7 +331,7 @@ function readCreateForm(kind) {
   const v = id => { const el = $(id); return el ? el.value : ''; };
   const d = formDrafts[kind];
   if (kind === 'post') { d.text = v('#f-post-text'); d.category = v('#f-post-cat'); d.tags = v('#f-post-tags'); d.visibility = v('#f-post-vis'); }
-  else if (kind === 'story') { d.caption = v('#f-story-cap'); }
+  else if (kind === 'story') { d.caption = v('#f-story-cap'); d.musicLabel = v('#f-story-music'); }
   else if (kind === 'product') { d.title = v('#f-prod-title'); d.price = v('#f-prod-price'); d.category = v('#f-prod-cat'); d.desc = v('#f-prod-desc'); }
   else if (kind === 'service') { d.title = v('#f-serv-title'); d.desc = v('#f-serv-desc'); d.priceFrom = v('#f-serv-from'); d.priceTo = v('#f-serv-to'); d.term = v('#f-serv-term'); }
   d.images = ui.pending.slice();

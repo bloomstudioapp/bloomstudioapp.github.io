@@ -286,6 +286,7 @@ function postModalHTML(id) {
   if (!p) return modalHead('Публикация') + '<div class="modal-body"><p class="muted">Публикация не найдена.</p></div>';
   const u = userById(p.userId), me = viewer();
   const liked = !!me.id && p.likes.includes(me.id), saved = (me.saved || []).includes(p.id);
+  try { if (state.currentUserId && typeof dbRecordPostView === 'function') setTimeout(function () { dbRecordPostView(p.id); }, 80); } catch (e) { /* ignore */ }
   const imgs = p.images || [];
   const comments = p.comments.map(c => {
     const cu = userById(c.userId);
@@ -305,6 +306,8 @@ function postModalHTML(id) {
         '<button class="act like-btn' + (liked ? ' liked' : '') + '" type="button" data-action="like-post" data-id="' + p.id + '" aria-pressed="' + liked + '" aria-label="Нравится">' + icon('heart') + '<span class="cnt">' + p.likes.length + '</span></button>' +
         '<button class="act" type="button" data-action="share-post" data-id="' + p.id + '" aria-label="Поделиться публикацией">' + icon('share') + 'Поделиться</button>' +
         '<button class="act' + (saved ? ' saved' : '') + '" type="button" data-action="save-post" data-id="' + p.id + '" aria-pressed="' + saved + '" aria-label="Сохранить публикацию">' + icon('bookmark') + (saved ? 'Сохранено' : 'Сохранить') + '</button>' +
+        '<button class="act" type="button" data-action="post-likes" data-id="' + p.id + '" aria-label="Кто поставил лайк">' + icon('heart') + 'Кто лайкнул · ' + p.likes.length + '</button>' +
+        '<button class="act" type="button" data-action="post-views" data-id="' + p.id + '" aria-label="Кто посмотрел публикацию">' + icon('eye') + 'Просмотры · ' + ((p.views || []).length) + '</button>' +
         '<span style="flex:1"></span>' +
         (p.userId === me.id
           ? '<button class="act" type="button" data-action="delete-post" data-id="' + p.id + '" aria-label="Удалить публикацию">' + icon('trash') + 'Удалить</button>'
@@ -318,6 +321,18 @@ function postModalHTML(id) {
           '<button type="submit" aria-label="Отправить комментарий">' + icon('send') + '</button></form>'
         : '<div class="guest-comment"><span>Войдите, чтобы комментировать, ставить отметки и сохранять публикации.</span><button class="btn primary sm" type="button" data-nav="auth">Войти</button></div>') +
     '</div>';
+}
+
+function postPeopleModalHTML(m) {
+  const p = state.posts.find(x => x.id === m.id);
+  if (!p) return modalHead('Публикация') + '<div class="modal-body"><p class="muted">Публикация не найдена.</p></div>';
+  const isLikes = m.type === 'post-likes';
+  const ids = isLikes ? (p.likes || []) : (p.views || []);
+  const rows = ids.map(function (id) {
+    const u = userById(id);
+    return '<div class="seller-row">' + avatar(u, 38) + '<button class="who" type="button" data-nav="profile/' + u.id + '" style="background:none;border:0;padding:0;text-align:left"><strong>' + esc(u.name) + '</strong><span>@' + esc(u.handle) + '</span></button></div>';
+  }).join('');
+  return modalHead(isLikes ? 'Кто поставил лайк' : 'Кто посмотрел публикацию') + '<div class="modal-body">' + (rows || '<p class="muted">Пока никого.</p>') + '</div>';
 }
 
 function sellerRowHTML(u, ratingNote) {
@@ -409,10 +424,11 @@ function storyModalHTML() {
   const u = userById(s.userId), me = viewer();
   markStorySeen(s.id);
   try { if (typeof dbRecordStoryView === 'function') setTimeout(function () { dbRecordStoryView(s.id); }, 50); } catch (e) { /* ignore */ }
+  const musicHTML = s.music ? ('<div class="sv-music" style="padding:8px 14px"><div style="font-size:12px;margin-bottom:5px">♪ ' + esc(s.musicTitle || 'Музыка') + (s.musicArtist ? ' — ' + esc(s.musicArtist) : '') + '</div><audio controls autoplay loop playsinline src="' + esc(s.music) + '" style="width:100%;height:36px"></audio></div>') : '';
   return '<div class="story-view" role="dialog" aria-modal="true" tabindex="-1" aria-label="История: ' + esc(u.name) + '">' +
     '<div class="sv-progress" aria-hidden="true"><span></span></div>' +
     '<div class="sv-head">' + avatar(u, 34) + '<div class="who">' + esc(u.name) + '<span>' + timeAgo(s.at) + '</span></div><button class="modal-x" type="button" data-action="close-modal" aria-label="Закрыть историю">' + icon('close') + '</button></div>' +
-    '<div class="sv-media"><img src="' + imgSrc(s.ref) + '" alt="История: ' + esc(s.caption || u.name) + '"></div>' +
+    '<div class="sv-media"><img src="' + imgSrc(s.ref) + '" alt="История: ' + esc(s.caption || u.name) + '"></div>' + musicHTML +
     '<div class="sv-cap"><span>' + esc(s.caption || '') + '</span><span class="sv-stats"><button type="button" class="sv-like' + (((s.likes || []).indexOf(me.id) !== -1) ? ' on' : '') + '" data-action="story-like" data-id="' + s.id + '" aria-label="Нравится">' + icon('heart') + '<b>' + ((s.likes || []).length) + '</b></button><span class="sv-views">' + icon('eye') + ((s.views || []).length) + '</span></span><div class="sv-nav">' +
       '<button type="button" data-action="story-prev" aria-label="Предыдущая история"' + (ui.storyIdx <= 0 ? ' disabled' : '') + '>' + icon('arrow-left') + '</button>' +
       '<button type="button" data-action="story-next" aria-label="Следующая история"' + (ui.storyIdx >= list.length - 1 ? ' disabled' : '') + '>' + icon('arrow-right') + '</button>' +
