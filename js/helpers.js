@@ -423,7 +423,6 @@ async function enablePushSubscription(askPermission) {
   }
 }
 async function pushStatusInfo() {
-  if (window.AndroidBridge && typeof AndroidBridge.getFcmToken === 'function') { let t = ''; try { t = AndroidBridge.getFcmToken() || ''; } catch (e) { } return 'режим: нативное приложение Android · уведомления FCM ' + (t ? 'подключены' : 'инициализируются'); }
   const parts = [];
   parts.push('режим: ' + ((typeof Backend !== 'undefined' && Backend.mode === 'supabase') ? 'облако' : 'демо (без сервера)'));
   const sup = (typeof pushSupported === 'function') ? pushSupported() : false;
@@ -595,6 +594,3 @@ function announceIncoming(msgs, notifs) {
     showBrowserNotification('Bloom Studio', n.text || 'Новое уведомление', n.link || '');
   }
 }
-
-/* native Android FCM token bridge */
-window.__androidFcmToken = function (token) { try { if (token && typeof dbSaveDeviceToken === 'function') dbSaveDeviceToken(token); } catch (e) { /* ignore */ } };
