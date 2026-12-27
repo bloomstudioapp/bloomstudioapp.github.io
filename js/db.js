@@ -99,8 +99,10 @@ function applySnapshot(s) {
     comments: (commentsBy[p.id] || []).map(c => ({ id: c.id, userId: c.user_id, text: c.text, at: Date.parse(c.created_at) || Date.now() }))
   }));
   const now = Date.now();
+  const storyLikesBy = groupBy(s.story_likes || [], 'story_id');
+  const storyViewsBy = groupBy(s.story_views || [], 'story_id');
   const stories = (s.stories || []).filter(x => !x.expires_at || Date.parse(x.expires_at) > now)
-    .map(st => ({ id: st.id, userId: st.user_id, ref: st.image_url, caption: st.caption || '', at: Date.parse(st.created_at) || now, views: [] }));
+    .map(st => ({ id: st.id, userId: st.user_id, ref: st.image_url, caption: st.caption || '', at: Date.parse(st.created_at) || now, likes: (storyLikesBy[st.id] || []).map(x => x.user_id), views: (storyViewsBy[st.id] || []).map(x => x.user_id) }));
   const works = (s.works || []).map(w => ({ id: w.id, userId: w.user_id, title: w.title, collection: w.collection || 'Без коллекции', category: w.category || '', desc: w.description || '', image: w.image_url, likes: w.likes || 0, at: Date.parse(w.created_at) || now }));
   const products = (s.products || []).map(p => ({ id: p.id, userId: p.user_id, title: p.title, desc: p.description || '', price: p.price, category: p.category || '', image: p.image_url, secret: !!p.secret, at: Date.parse(p.created_at) || now }));
   const services = (s.services || []).map(sv => ({ id: sv.id, userId: sv.user_id, title: sv.title, desc: sv.description || '', priceFrom: sv.price_from, priceTo: sv.price_to || null, term: sv.term || 'По договорённости', examples: Array.isArray(sv.examples) ? sv.examples : [], secret: !!sv.secret, at: Date.parse(sv.created_at) || now }));
@@ -327,6 +329,8 @@ const Backend = {
       comments: c.from('comments').select('*').order('created_at', { ascending: true }).limit(2000),
       saved: c.from('saved_posts').select('*').eq('user_id', me),
       stories: c.from('stories').select('*').gt('expires_at', new Date().toISOString()),
+      story_likes: c.from('story_likes').select('*'),
+      story_views: c.from('story_views').select('*'),
       works: c.from('works').select('*').order('created_at', { ascending: false }).limit(500),
       products: c.from('products').select('*').order('created_at', { ascending: false }).limit(500),
       services: c.from('services').select('*').order('created_at', { ascending: false }).limit(500),
@@ -432,7 +436,7 @@ const Backend = {
 
   subscribe() {
     if (this.channel || !this.client || this.mode !== 'supabase') return;
-    const tables = ['profiles', 'follows', 'posts', 'post_likes', 'comments', 'saved_posts', 'stories', 'works', 'products', 'services', 'orders', 'order_events', 'reviews', 'conversations', 'conversation_members', 'messages', 'conversation_reads', 'notifications', 'wishes', 'pools', 'pool_members', 'barter_items', 'barter_offers', 'auctions', 'auction_bids', 'passports', 'whispers', 'gift_wishes', 'gift_pledges', 'theme_votes'];
+    const tables = ['profiles', 'follows', 'posts', 'post_likes', 'comments', 'saved_posts', 'stories', 'works', 'products', 'services', 'orders', 'order_events', 'reviews', 'conversations', 'conversation_members', 'messages', 'conversation_reads', 'notifications', 'stories', 'story_likes', 'story_views', 'wishes', 'pools', 'pool_members', 'barter_items', 'barter_offers', 'auctions', 'auction_bids', 'passports', 'whispers', 'gift_wishes', 'gift_pledges', 'theme_votes'];
     try {
       let ch = this.client.channel('bloom-sync');
       tables.forEach(t => { ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => this.scheduleReload()); });
@@ -620,16 +624,41 @@ function markStorySeen(id) {
 async function dbToggleLike(postId) {
   const me = meUser(), p = state.posts.find(x => x.id === postId); if (!me || !p) return;
   const liked = p.likes.includes(me.id);
+  const i = p.likes.indexOf(me.id);
+  if (i === -1) p.likes.push(me.id); else p.likes.splice(i, 1);
+  render();
   if (Backend.mode === 'supabase') {
     const c = Backend.client;
     const res = liked ? await c.from('post_likes').delete().eq('post_id', postId).eq('user_id', me.id)
       : await c.from('post_likes').insert({ post_id: postId, user_id: me.id });
-    if (res.error) { toast('Не удалось сохранить отметку: ' + translateDbError(res.error)); return; }
-    if (!liked && p.userId !== me.id) Backend.notify(p.userId, 'likes', 'оценил вашу публикацию.', 'home');
+    if (res.error) { const j = p.likes.indexOf(me.id); if (j !== -1) p.likes.splice(j, 1); else p.likes.push(me.id); render(); toast('Не удалось сохранить отметку: ' + translateDbError(res.error)); return; }
+    if (!liked && p.userId !== me.id) Backend.notify(p.userId, 'likes', 'оценил вашу публикацию.', 'home').catch(() => { });
   }
-  const i = p.likes.indexOf(me.id);
-  if (i === -1) p.likes.push(me.id); else p.likes.splice(i, 1);
-  save(); render();
+  save();
+}
+
+async function dbRecordStoryView(storyId) {
+  if (!storyId || Backend.mode !== 'supabase' || !Backend.client || !state.currentUserId) return;
+  const st = state.stories.find(x => x.id === storyId); if (!st) return;
+  if ((st.views || []).indexOf(state.currentUserId) !== -1) return;
+  st.views = st.views || []; st.views.push(state.currentUserId);
+  try { await Backend.client.from('story_views').upsert({ story_id: storyId, user_id: state.currentUserId }, { onConflict: 'story_id,user_id', ignoreDuplicates: true }); } catch (e) { /* ignore */ }
+}
+
+async function dbToggleStoryLike(storyId) {
+  const st = state.stories.find(x => x.id === storyId); const me = meUser(); if (!st || !me) return;
+  st.likes = st.likes || [];
+  const liked = st.likes.indexOf(me.id) !== -1;
+  const i = st.likes.indexOf(me.id); if (i === -1) st.likes.push(me.id); else st.likes.splice(i, 1);
+  render();
+  if (Backend.mode === 'supabase') {
+    const c = Backend.client;
+    const res = liked ? await c.from('story_likes').delete().eq('story_id', storyId).eq('user_id', me.id)
+      : await c.from('story_likes').insert({ story_id: storyId, user_id: me.id });
+    if (res.error) { const j = st.likes.indexOf(me.id); if (j !== -1) st.likes.splice(j, 1); else st.likes.push(me.id); render(); toast('Не удалось сохранить лайк истории.'); return; }
+    if (!liked && st.userId !== me.id) Backend.notify(st.userId, 'likes', 'оценил вашу историю.', 'home').catch(() => { });
+  }
+  save();
 }
 
 async function dbToggleSave(postId) {

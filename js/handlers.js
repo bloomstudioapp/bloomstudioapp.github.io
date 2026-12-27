@@ -902,6 +902,7 @@ const ACTIONS = {
     ui.storyIdx = i; ui.modal = { type: 'story' }; render();
   },
   'story-prev'() { if (ui.storyIdx > 0) { ui.storyIdx--; render(); } },
+  async 'story-like'(el) { if (!needAuth('Войдите, чтобы отмечать истории.')) return; await dbToggleStoryLike(el.dataset.id); },
   'story-next'() {
     const n = state.stories.length;
     if (ui.storyIdx < n - 1) { ui.storyIdx++; render(); }

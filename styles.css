@@ -1466,3 +1466,15 @@ body.chat-fullscreen .msg-layout.has-thread{z-index:90!important}
 @keyframes navPill{from{opacity:0;transform:translateX(-50%) scale(.65)}to{opacity:1;transform:translateX(-50%) scale(1)}}
 @keyframes badgePulse{0%{transform:scale(.7)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.msg-reactions .react-chip,.bottom-nav a.active::before,.badge,.view,.container{animation:none!important}.card,.btn,.icon-btn,.nav-link,.bottom-nav a,.thread,.react-chip,.msg .bubble{transition:none!important}.card:hover,.btn:active,.icon-btn:active,.react-chip:active{transform:none!important}}
+
+/* v204 story fullscreen */
+.story-view{position:fixed!important;inset:0;z-index:170;width:100vw;max-width:none;height:100dvh;max-height:none;border-radius:0;background:#000}
+.story-view .sv-media{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#000}
+.story-view .sv-media img{width:100%;height:100%;max-height:none;aspect-ratio:auto;object-fit:contain;display:block}
+.story-view .sv-cap{background:linear-gradient(transparent,rgba(0,0,0,.72));padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));align-items:center;gap:10px;flex-wrap:wrap}
+.story-view .sv-stats{display:inline-flex;align-items:center;gap:8px;color:#fff;font-weight:600;font-size:13px}
+.story-view .sv-like,.story-view .sv-views{display:inline-flex;align-items:center;gap:4px;color:#fff;background:rgba(255,255,255,.14);border-radius:999px;padding:4px 9px;font-size:13px}
+.story-view .sv-like.on{color:#ff5c7a;background:rgba(255,92,122,.22)}
+.sv-like .ic,.sv-views .ic{width:16px;height:16px}
+@keyframes likePop{0%{transform:scale(.7)}55%{transform:scale(1.25)}100%{transform:scale(1)}}
+.story-view .sv-like:active{transform:scale(.94)}

@@ -406,13 +406,14 @@ function storyModalHTML() {
   const list = state.stories.slice().sort((a, b) => b.at - a.at);
   const s = list[ui.storyIdx];
   if (!s) return '';
-  const u = userById(s.userId);
+  const u = userById(s.userId), me = viewer();
   markStorySeen(s.id);
+  try { if (typeof dbRecordStoryView === 'function') setTimeout(function () { dbRecordStoryView(s.id); }, 50); } catch (e) { /* ignore */ }
   return '<div class="story-view" role="dialog" aria-modal="true" tabindex="-1" aria-label="История: ' + esc(u.name) + '">' +
     '<div class="sv-progress" aria-hidden="true"><span></span></div>' +
     '<div class="sv-head">' + avatar(u, 34) + '<div class="who">' + esc(u.name) + '<span>' + timeAgo(s.at) + '</span></div><button class="modal-x" type="button" data-action="close-modal" aria-label="Закрыть историю">' + icon('close') + '</button></div>' +
-    '<img src="' + imgSrc(s.ref) + '" alt="История: ' + esc(s.caption || u.name) + '">' +
-    '<div class="sv-cap"><span>' + esc(s.caption || '') + '</span><div class="sv-nav">' +
+    '<div class="sv-media"><img src="' + imgSrc(s.ref) + '" alt="История: ' + esc(s.caption || u.name) + '"></div>' +
+    '<div class="sv-cap"><span>' + esc(s.caption || '') + '</span><span class="sv-stats"><button type="button" class="sv-like' + (((s.likes || []).indexOf(me.id) !== -1) ? ' on' : '') + '" data-action="story-like" data-id="' + s.id + '" aria-label="Нравится">' + icon('heart') + '<b>' + ((s.likes || []).length) + '</b></button><span class="sv-views">' + icon('eye') + ((s.views || []).length) + '</span></span><div class="sv-nav">' +
       '<button type="button" data-action="story-prev" aria-label="Предыдущая история"' + (ui.storyIdx <= 0 ? ' disabled' : '') + '>' + icon('arrow-left') + '</button>' +
       '<button type="button" data-action="story-next" aria-label="Следующая история"' + (ui.storyIdx >= list.length - 1 ? ' disabled' : '') + '>' + icon('arrow-right') + '</button>' +
     '</div></div></div>';
