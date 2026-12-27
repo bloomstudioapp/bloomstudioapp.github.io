@@ -464,7 +464,7 @@ function uploadBox(kind, multiple, title, sub, id) {
 }
 function storyMusicSuggestHTML(d) {
   const tracks = state.musicTracks || [];
-  if (!tracks.length) return '<div class="hint" style="margin-top:8px">В библиотеке пока нет треков — загрузите свой, и система начнёт сама предлагать музыку для историй.</div>';
+  if (!tracks.length) return '<div class="hint" style="margin-top:8px">В библиотеке пока нет треков — загрузите свой, и он появится в списке песен и в подсказках.</div>';
   const words = String((d && d.caption) || '').toLowerCase().split(/[^a-zа-яё0-9]+/i).filter(w => w.length > 2);
   const score = function (t) {
     const text = ((t.title || '') + ' ' + (t.artist || '')).toLowerCase();
@@ -476,6 +476,16 @@ function storyMusicSuggestHTML(d) {
   const picks = [];
   for (let i = 0; i < Math.min(6, sorted.length); i++) picks.push(sorted[(i + offset) % sorted.length]);
   const current = (d && d.musicLabel) || '';
+  const all = tracks.slice().sort(function (a, b) { return (a.artist || '').localeCompare(b.artist || '', 'ru') || (a.title || '').localeCompare(b.title || '', 'ru'); });
+  const rows = all.map(function (tr) {
+    const label = (tr.artist ? tr.artist + ' — ' : '') + tr.title;
+    const active = current === label;
+    return '<div class="music-row' + (active ? ' active' : '') + '" style="display:flex;align-items:flex-start;gap:8px;padding:9px 0;border-top:1px solid var(--border)">' +
+      '<div style="min-width:0;flex:1"><div style="font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(tr.title) + '</div>' +
+      '<div class="small muted">' + esc(tr.artist || 'Bloom Studio') + '</div>' +
+      '<audio controls preload="none" playsinline src="' + esc(tr.url) + '" style="width:100%;max-width:320px;height:32px;margin-top:6px"></audio></div>' +
+      '<button type="button" class="btn ' + (active ? 'primary' : 'ghost') + ' sm" data-action="story-music-pick" data-label="' + esc(label) + '">' + (active ? 'Выбрано' : 'Выбрать') + '</button></div>';
+  }).join('');
   return '<div class="music-suggest" style="margin-top:12px">' +
     '<div class="small muted" style="margin-bottom:6px">' + (words.length ? 'Подобрано для вашей истории' : 'Система предлагает из библиотеки') + '</div>' +
     '<div class="chips" style="gap:6px">' + picks.map(function (tr) {
@@ -483,6 +493,8 @@ function storyMusicSuggestHTML(d) {
       return '<button type="button" class="chip' + (current === label ? ' accent' : '') + '" data-action="story-music-pick" data-label="' + esc(label) + '">♪ ' + esc(label) + '</button>';
     }).join('') + '</div>' +
     (sorted.length > 6 ? '<button type="button" class="btn ghost sm" style="margin-top:8px" data-action="story-music-more">Другие варианты</button>' : '') +
+    '<div class="small muted" style="margin-top:14px;margin-bottom:2px">Песни из библиотеки — нажмите Play, чтобы послушать</div>' +
+    '<div class="music-library" style="max-height:280px;overflow:auto">' + rows + '</div>' +
     '</div>';
 }
 
