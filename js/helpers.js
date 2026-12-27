@@ -363,17 +363,22 @@ async function pushGetRegistration() {
 async function pushSaveSubscription(sub) {
   if (!sub) return { ok: false, error: 'нет подписки браузера' };
   if (typeof Backend === 'undefined' || Backend.mode !== 'supabase' || !Backend.client || !state.currentUserId) return { ok: false, error: 'демо-режим или нет входа' };
-  try {
-    const j = sub.toJSON();
-    const res = await Backend.client.rpc('save_push_subscription', {
-      p_endpoint: j.endpoint,
-      p_p256dh: (j.keys && j.keys.p256dh) || '',
-      p_auth: (j.keys && j.keys.auth) || '',
-      p_ua: (navigator.userAgent || '').slice(0, 180)
-    });
-    if (res && res.error) return { ok: false, error: res.error.message || String(res.error) };
-    return { ok: true };
-  } catch (e) { return { ok: false, error: (e && e.message) || String(e) }; }
+  let lastErr = '';
+  const j = sub.toJSON();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await Backend.client.rpc('save_push_subscription', {
+        p_endpoint: j.endpoint,
+        p_p256dh: (j.keys && j.keys.p256dh) || '',
+        p_auth: (j.keys && j.keys.auth) || '',
+        p_ua: (navigator.userAgent || '').slice(0, 180)
+      });
+      if (!res || !res.error) return { ok: true };
+      lastErr = res.error.message || String(res.error);
+    } catch (e) { lastErr = (e && e.message) || String(e); }
+    if (attempt < 2) await new Promise(function (resolve) { setTimeout(resolve, 1200 * (attempt + 1)); });
+  }
+  return { ok: false, error: lastErr || 'ошибка сохранения подписки' };
 }
 async function enablePushSubscription(askPermission) {
   if (!pushSupported()) return { ok: false, reason: 'unsupported' };
@@ -471,7 +476,34 @@ async function disablePushSubscription() {
     try { await sub.unsubscribe(); } catch (e) { /* ignore */ }
   } catch (e) { /* ignore */ }
 }
+function isAndroidApp() {
+  try { return !!(window.AndroidBridge && typeof AndroidBridge.getFcmToken === 'function'); } catch (e) { return false; }
+}
+async function saveNativeFcmToken(token) {
+  if (!token) return { ok: false };
+  if (typeof Backend === 'undefined' || Backend.mode !== 'supabase' || !Backend.client || !state.currentUserId) return { ok: false };
+  try {
+    const res = await Backend.client.rpc('save_push_subscription', {
+      p_endpoint: 'fcm:' + token,
+      p_p256dh: '',
+      p_auth: '',
+      p_ua: 'android-fcm'
+    });
+    if (res && res.error) return { ok: false, error: res.error.message || String(res.error) };
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e && e.message) || String(e) }; }
+}
+function syncNativeFcm() {
+  try {
+    if (!isAndroidApp()) return;
+    if (state.settings && state.settings.browserNotif === false) return;
+    window.__androidFcmToken = function (token) { if (token) saveNativeFcmToken(token).catch(function () { /* ignore */ }); };
+    const t = AndroidBridge.getFcmToken();
+    if (t) saveNativeFcmToken(t).catch(function () { /* ignore */ });
+  } catch (e) { /* ignore */ }
+}
 function syncPushAfterLogin() {
+  try { syncNativeFcm(); } catch (e) { /* ignore */ }
   try {
     if (!pushSupported()) return;
     if (Notification.permission !== 'granted') return;
@@ -484,6 +516,7 @@ function notifPromptMode() {
   try {
     if (typeof Backend === 'undefined' || Backend.mode !== 'supabase' || !state.currentUserId) return null;
     if (state.settings && state.settings.browserNotif === false) return null;
+    if (isAndroidApp()) return null;
     if (typeof pushSupported !== 'function' || !pushSupported()) return 'unsupported';
     if (typeof Notification === 'undefined') return 'unsupported';
     if (Notification.permission === 'default') {

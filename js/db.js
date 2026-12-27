@@ -345,13 +345,20 @@ const Backend = {
     });
     const keys = Object.keys(makeQueries());
     const snap = {}, errs = [];
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem('bloom-snapshot-v1:' + me) || 'null'); } catch (e) { cached = null; }
     const run = async function (list) {
       if (!list.length) return [];
       const q = makeQueries();
-      const results = await Promise.all(list.map(k => {
-        try { return Promise.resolve(q[k]).catch(err => ({ error: { message: (err && err.message) || String(err) } })); }
-        catch (err) { return Promise.resolve({ error: { message: (err && err.message) || String(err) } }); }
-      }));
+      const results = [];
+      for (let off = 0; off < list.length; off += 4) {
+        const chunk = list.slice(off, off + 4);
+        const part = await Promise.all(chunk.map(k => {
+          try { return Promise.resolve(q[k]).catch(err => ({ error: { message: (err && err.message) || String(err) } })); }
+          catch (err) { return Promise.resolve({ error: { message: (err && err.message) || String(err) } }); }
+        }));
+        results.push.apply(results, part);
+      }
       const failed = [];
       list.forEach(function (k, i) {
         const r = results[i];
@@ -372,6 +379,8 @@ const Backend = {
       if (snap[k] !== undefined) continue;
       if (this._lastSnap && this._lastSnap[k] !== undefined) {
         snap[k] = this._lastSnap[k];
+      } else if (cached && cached[k] !== undefined) {
+        snap[k] = cached[k];
       } else {
         snap[k] = [];
         if (critical.indexOf(k) !== -1) missing++;
@@ -382,6 +391,11 @@ const Backend = {
     }
     this._lastSnap = snap;
     this.lastError = errs.join('; ');
+    try {
+      const cache = {};
+      ['profiles', 'follows', 'conversations', 'messages', 'notifications', 'reads', 'saved'].forEach(function (k) { cache[k] = snap[k] || []; });
+      localStorage.setItem('bloom-snapshot-v1:' + me, JSON.stringify(cache));
+    } catch (e) { /* ignore */ }
     applySnapshot(snap);
     this._liveReady = true;
   },

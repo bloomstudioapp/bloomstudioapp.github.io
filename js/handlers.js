@@ -1426,6 +1426,7 @@ const ACTIONS = {
       toast('Сейчас демо-режим: уведомления на телефон не отправляются. Войдите в аккаунт и повторите.');
       return;
     }
+    toast('Проверяю уведомления…');
     let res = { ok: false };
     try { res = await enablePushSubscription(true); } catch (e) { res = { ok: false, reason: 'error', error: (e && e.message) || String(e) }; }
     if (!res || !res.ok) {
