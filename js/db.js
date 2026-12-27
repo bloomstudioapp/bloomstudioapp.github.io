@@ -329,10 +329,10 @@ const Backend = {
     if (!c || !me) return;
     const self = this;
     const makeQueries = () => ({
-      profiles: c.from('profiles').select('*').limit(300),
-      follows: c.from('follows').select('*').limit(2000),
-      posts: c.from('posts').select('*').order('created_at', { ascending: false }).limit(300),
-      post_likes: c.from('post_likes').select('*').limit(2000),
+      profiles: c.from('profiles').select('*').limit(250),
+      follows: c.from('follows').select('*').limit(1500),
+      posts: c.from('posts').select('*').order('created_at', { ascending: false }).limit(200),
+      post_likes: c.from('post_likes').select('*').limit(1200),
       post_views: c.from('post_views').select('*'),
       comments: c.from('comments').select('*').order('created_at', { ascending: true }).limit(800),
       saved: c.from('saved_posts').select('*').eq('user_id', me),
@@ -348,7 +348,7 @@ const Backend = {
       reviews: c.from('reviews').select('*').order('created_at', { ascending: false }).limit(1000),
       conversations: c.from('conversations').select('*').order('created_at', { ascending: false }).limit(200),
       conversation_members: c.from('conversation_members').select('*'),
-      messages: c.from('messages').select('*').order('created_at', { ascending: true }).limit(1200),
+      messages: c.from('messages').select('*').order('created_at', { ascending: true }).limit(800),
       reads: c.from('conversation_reads').select('*'),
       notifications: c.from('notifications').select('*').eq('user_id', me).order('created_at', { ascending: false }).limit(100),
       reports: c.from('reports').select('*').eq('user_id', me),
@@ -367,8 +367,9 @@ const Backend = {
     });
     const keys = Object.keys(makeQueries());
     const CORE = ['profiles', 'follows', 'conversations', 'conversation_members', 'messages', 'reads', 'notifications', 'saved', 'stories', 'story_likes', 'story_views', 'posts'];
-    const coreKeys = keys.filter(k => CORE.indexOf(k) !== -1);
-    const otherKeys = keys.filter(k => CORE.indexOf(k) === -1);
+    const FAST = ['profiles', 'follows', 'conversations', 'conversation_members', 'messages', 'reads', 'notifications', 'saved', 'posts'];
+    const coreKeys = keys.filter(k => FAST.indexOf(k) !== -1);
+    const otherKeys = keys.filter(k => FAST.indexOf(k) === -1);
     const snap = {}, errs = [];
     let cached = null;
     try { cached = JSON.parse(localStorage.getItem('bloom-snapshot-v1:' + me) || 'null'); } catch (e) { cached = null; }
@@ -390,7 +391,8 @@ const Backend = {
       }
       return failed;
     };
-    const build = function () {
+    const build = function (strict) {
+      const check = strict || CORE;
       const out = {};
       let missing = 0;
       for (let i = 0; i < keys.length; i++) {
@@ -400,7 +402,7 @@ const Backend = {
         else if (cached && cached[k] !== undefined) out[k] = cached[k];
         else {
           out[k] = [];
-          if (CORE.indexOf(k) !== -1) missing++;
+          if (check.indexOf(k) !== -1) missing++;
         }
       }
       return { out: out, missing: missing };
@@ -419,10 +421,20 @@ const Backend = {
       await new Promise(function (resolve) { setTimeout(resolve, 600 * (attempt + 1)); });
       failed = await run(failed);
     }
-    let built = build();
+    let built = build(FAST);
     if (built.missing > 0) throw new Error('Не удалось загрузить основные данные' + (errs.length ? ': ' + errs[0] : '.'));
     applySnapshot(built.out);
     if (state.currentUserId && ui.view !== 'auth' && typeof render === 'function') { try { render(); } catch (e) { /* ignore */ } }
+    const saveCache = function (out, delay) {
+      setTimeout(function () {
+        try {
+          const cache = {};
+          CORE.concat(['music_tracks', 'post_views']).forEach(function (k) { cache[k] = out[k] || []; });
+          localStorage.setItem('bloom-snapshot-v1:' + me, JSON.stringify(cache));
+        } catch (e) { /* ignore */ }
+      }, delay || 400);
+    };
+    saveCache(built.out, 350);
     const seq = (self._snapSeq = (self._snapSeq || 0) + 1);
     self._liveReady = true;
     const finishBackground = async function () {
@@ -435,19 +447,11 @@ const Backend = {
       const finalSnap = build();
       self._lastSnap = finalSnap.out;
       self.lastError = errs.join('; ');
-      try {
-        setTimeout(function () {
-          try {
-            const cache = {};
-            CORE.concat(['music_tracks', 'post_views']).forEach(function (k) { cache[k] = finalSnap.out[k] || []; });
-            localStorage.setItem('bloom-snapshot-v1:' + me, JSON.stringify(cache));
-          } catch (e) { /* ignore */ }
-        }, 1500);
-      } catch (e) { /* ignore */ }
+      saveCache(finalSnap.out, 900);
       applySnapshot(finalSnap.out);
       if (state.currentUserId && ui.view !== 'auth' && typeof render === 'function') { try { render(); } catch (e) { /* ignore */ } }
     };
-    setTimeout(function () { finishBackground().catch(function () {}); }, 0);
+    setTimeout(function () { finishBackground().catch(function () {}); }, 700);
   },
 
   async refresh() {
