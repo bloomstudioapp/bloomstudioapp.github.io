@@ -296,7 +296,10 @@ const Backend = {
       }
     } catch (e) {
       this.remoteError = 'Нет связи с сервером Supabase. Проверьте интернет или откройте демо-режим.';
-      state.currentUserId = null;
+      try {
+        const mc = localStorage.getItem('bloom-me-cache');
+        if (mc) { const mu = JSON.parse(mc); if (mu && mu.id) { state.currentUserId = mu.id; if (!state.users || !state.users.length) state.users = [mu]; render(); setTimeout(() => { this.afterLogin().catch(() => {}); }, 2500); } }
+      } catch (e2) { state.currentUserId = null; }
     }
   },
 
@@ -318,6 +321,7 @@ const Backend = {
     } catch (e) { /* профиль создаст триггер; продолжаем загрузку */ }
     try { await this.loadSnapshot(); } catch (e) {
       this.remoteError = 'Нет связи с сервером. Данные обновятся позже.';
+      setTimeout(() => { try { if (state.currentUserId && !this._busy) this.refresh(); } catch (e2) { /* ignore */ } }, 2500);
     }
     this.subscribe();
     if (typeof syncPushAfterLogin === 'function') { try { syncPushAfterLogin(); } catch (e) { /* ignore */ } }
@@ -422,7 +426,7 @@ const Backend = {
       failed = await run(failed);
     }
     let built = build(FAST);
-    if (built.missing > 0) throw new Error('Не удалось загрузить основные данные' + (errs.length ? ': ' + errs[0] : '.'));
+    if (built.missing > 0) { errs.push('missing-core:' + built.missing); }
     applySnapshot(built.out);
     if (state.currentUserId && ui.view !== 'auth' && typeof render === 'function') { try { render(); } catch (e) { /* ignore */ } }
     const saveCache = function (out, delay) {
