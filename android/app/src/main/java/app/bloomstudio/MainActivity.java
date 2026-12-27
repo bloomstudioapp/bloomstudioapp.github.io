@@ -197,6 +197,7 @@ public class MainActivity extends Activity {
 
     private void startFcm() {
         if (fcmStarted) return;
+        try { if (getSharedPreferences("bloom", 0).getBoolean("disable_firebase", false)) return; } catch (Throwable ignored) { }
         fcmStarted = true;
         try { fcmToken = getSharedPreferences("bloom", 0).getString("fcm_token", ""); } catch (Throwable ignored) { }
         pushTokenToWeb(fcmToken);
