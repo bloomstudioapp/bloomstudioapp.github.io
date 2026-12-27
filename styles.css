@@ -1495,3 +1495,6 @@ body.chat-fullscreen .msg-layout.has-thread{z-index:90!important}
 .threads-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 
 .presence-text{display:inline;color:var(--muted,#777)}.presence-text.on{color:#2fb35a}.mention{color:var(--accent,#e85d8f);font-weight:600}
+
+.builtin-stk img{width:54px;height:54px;object-fit:contain;display:block;pointer-events:none}
+.bubble.sticker.photo-sticker img{max-width:140px;max-height:140px;width:auto;height:auto}

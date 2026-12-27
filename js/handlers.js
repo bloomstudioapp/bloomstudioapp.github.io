@@ -1084,7 +1084,7 @@ const ACTIONS = {
     const mi = $('#msg-input'); if (mi) { try { mi.focus(); } catch (e) { /* ignore */ } }
   },
   'emoji-tab'(el) {
-    ui.emojiTab = el.dataset.tab === 'ny' ? 'ny' : (el.dataset.tab === 'photo' ? 'photo' : 'smile');
+    ui.emojiTab = (el.dataset.tab === 'ny' || el.dataset.tab === 'photo' || el.dataset.tab === 'pack') ? el.dataset.tab : 'smile';
     ui.emojiOpen = true;
     const slot = $('#chat-emoji-slot');
     if (slot) slot.innerHTML = emojiPanelHTML(); else render();

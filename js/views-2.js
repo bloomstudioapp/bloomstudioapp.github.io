@@ -201,11 +201,15 @@ function chatGalleryModalHTML(m) {
   return modalHead('Фото и видео') + '<div class="modal-body">' + (rows || '<p class="muted">Пока нет фото и видео.</p>') + '</div>';
 }
 
+const BUILTIN_STICKERS = [{"id":"cat-hi","label":"Кот привет","url":"https://bloomstudioapp.github.io/stickers/cat-hi.svg"},{"id":"heart-love","label":"Сердце","url":"https://bloomstudioapp.github.io/stickers/heart-love.svg"},{"id":"star-sparkle","label":"Звезда","url":"https://bloomstudioapp.github.io/stickers/star-sparkle.svg"},{"id":"flower-smile","label":"Цветок","url":"https://bloomstudioapp.github.io/stickers/flower-smile.svg"},{"id":"sun-happy","label":"Солнце","url":"https://bloomstudioapp.github.io/stickers/sun-happy.svg"},{"id":"moon-sleepy","label":"Луна","url":"https://bloomstudioapp.github.io/stickers/moon-sleepy.svg"},{"id":"gift-box","label":"Подарок","url":"https://bloomstudioapp.github.io/stickers/gift-box.svg"},{"id":"rocket-launch","label":"Ракета","url":"https://bloomstudioapp.github.io/stickers/rocket-launch.svg"},{"id":"coffee-warm","label":"Кофе","url":"https://bloomstudioapp.github.io/stickers/coffee-warm.svg"},{"id":"rainbow-happy","label":"Радуга","url":"https://bloomstudioapp.github.io/stickers/rainbow-happy.svg"},{"id":"crown-gold","label":"Корона","url":"https://bloomstudioapp.github.io/stickers/crown-gold.svg"},{"id":"party-time","label":"Праздник","url":"https://bloomstudioapp.github.io/stickers/party-time.svg"}];
+
 function emojiPanelHTML() {
   if (!ui.emojiOpen) return '';
-  const tab = ui.emojiTab === 'ny' ? 'ny' : (ui.emojiTab === 'photo' ? 'photo' : 'smile');
+  const tab = ui.emojiTab === 'ny' ? 'ny' : (ui.emojiTab === 'photo' ? 'photo' : (ui.emojiTab === 'smile' ? 'smile' : 'pack'));
   const myStk = (typeof getMyStickers === 'function') ? getMyStickers() : [];
-  const items = tab === 'ny'
+  const items = tab === 'pack'
+    ? BUILTIN_STICKERS.map(st => '<button type="button" class="sticker-item builtin-stk" data-action="sticker-send" data-sticker="[[stk:' + esc(st.url) + ']]" aria-label="Отправить стикер: ' + esc(st.label) + '"><img src="' + esc(st.url) + '" alt="' + esc(st.label) + '" loading="lazy"></button>').join('')
+    : tab === 'ny'
     ? EMOJI_NY.map(e => '<button type="button" class="sticker-item" data-action="sticker-send" data-sticker="' + esc(stickerText(e)) + '" aria-label="Отправить новогодний стикер">' + e + '</button>').join('')
     : tab === 'photo'
       ? (myStk.length ? myStk.map(u => '<button type="button" class="sticker-item my-stk" data-action="sticker-send" data-sticker="[[stk:' + esc(u) + ']]" aria-label="Отправить мой стикер"><img src="' + esc(u) + '" alt="Стикер"></button>').join('') : '<span class="tiny muted" style="padding:10px">Пока нет своих стикеров. Нажмите «Из фото» — выберите любую картинку, она станет стикером.</span>') +
@@ -214,7 +218,8 @@ function emojiPanelHTML() {
   return '<div class="emoji-panel" id="chat-emoji" role="dialog" aria-label="Смайлики и стикеры">' +
     '<div class="emoji-tabs" role="tablist">' +
       '<button type="button" role="tab" class="etab' + (tab === 'smile' ? ' active' : '') + '" aria-selected="' + (tab === 'smile') + '" data-action="emoji-tab" data-tab="smile">Смайлики</button>' +
-      '<button type="button" role="tab" class="etab' + (tab === 'ny' ? ' active' : '') + '" aria-selected="' + (tab === 'ny') + '" data-action="emoji-tab" data-tab="ny">🎄 Стикеры</button>' +
+      '<button type="button" role="tab" class="etab' + (tab === 'pack' ? ' active' : '') + '" aria-selected="' + (tab === 'pack') + '" data-action="emoji-tab" data-tab="pack">Стикеры</button>' +
+      '<button type="button" role="tab" class="etab' + (tab === 'ny' ? ' active' : '') + '" aria-selected="' + (tab === 'ny') + '" data-action="emoji-tab" data-tab="ny">🎄 Эмодзи</button>' +
       '<button type="button" role="tab" class="etab' + (tab === 'photo' ? ' active' : '') + '" aria-selected="' + (tab === 'photo') + '" data-action="emoji-tab" data-tab="photo">Из фото</button>' +
       '<button type="button" class="emoji-close" type="button" data-action="msg-emoji" aria-label="Закрыть панель">' + icon('close') + '</button>' +
     '</div>' +
