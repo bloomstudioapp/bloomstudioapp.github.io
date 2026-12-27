@@ -432,7 +432,7 @@ const Backend = {
       setTimeout(function () {
         try {
           const cache = {};
-          CORE.forEach(function (k) { cache[k] = built.out[k] || []; });
+          CORE.concat(['music_tracks', 'post_views']).forEach(function (k) { cache[k] = built.out[k] || []; });
           localStorage.setItem('bloom-snapshot-v1:' + me, JSON.stringify(cache));
         } catch (e) { /* ignore */ }
       }, 1500);

@@ -329,7 +329,7 @@ function postPeopleModalHTML(m) {
   const isLikes = m.type === 'post-likes';
   const ids = isLikes ? (p.likes || []) : (p.views || []);
   const rows = ids.map(function (id) {
-    const u = userById(id);
+    const u = (typeof userById === 'function' ? userById(id) : null) || { id: id, name: 'Пользователь', handle: 'user' };
     return '<div class="seller-row">' + avatar(u, 38) + '<button class="who" type="button" data-nav="profile/' + u.id + '" style="background:none;border:0;padding:0;text-align:left"><strong>' + esc(u.name) + '</strong><span>@' + esc(u.handle) + '</span></button></div>';
   }).join('');
   return modalHead(isLikes ? 'Кто поставил лайк' : 'Кто посмотрел публикацию') + '<div class="modal-body">' + (rows || '<p class="muted">Пока никого.</p>') + '</div>';
