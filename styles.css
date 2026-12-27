@@ -1506,3 +1506,20 @@ body.chat-fullscreen .msg-layout.has-thread{z-index:90!important}
 .chat-status-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .chat-head .presence-text{display:inline!important;font-size:12px;color:var(--muted,#777);margin-left:0;white-space:nowrap}
 .chat-head .presence-text.on{color:#2fb35a;font-weight:600}
+
+/* full-screen call UI */
+.call-overlay{padding:0;background:#070a12;align-items:stretch;justify-content:stretch}
+.call-card{width:100vw;height:100vh;height:100dvh;max-width:none;border-radius:0;padding:14px;background:radial-gradient(circle at 50% 20%,#1b2540,#070a12 70%);gap:10px;display:flex;flex-direction:column}
+.call-overlay.incoming .call-card{justify-content:space-between;padding-top:max(28px,env(safe-area-inset-top))}
+.call-top{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:max(10px,env(safe-area-inset-top));text-align:center}
+.call-top strong{font-size:22px}
+.call-top span{font-size:14px;opacity:.85}
+.call-videos{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.call-videos video{position:absolute;inset:0;width:100%;height:100%;max-height:none;border-radius:0;object-fit:cover;background:#000}
+.call-videos #call-local{position:absolute;inset:auto 12px 16px auto;width:110px;height:145px;border-radius:14px;z-index:2;border:2px solid rgba(255,255,255,.4);object-fit:cover}
+.call-actions{padding:10px 0 max(22px,env(safe-area-inset-bottom));gap:16px}
+.call-btn{width:58px;height:58px}
+.call-btn.active{background:#e0485a}
+.call-btn.ghost{background:rgba(255,255,255,.16)}
+.call-overlay.incoming .call-btn{width:68px;height:68px}
+@media (max-width:720px){.call-videos video{max-height:none}.call-card{padding:12px}}

@@ -1,6 +1,6 @@
 /* Bloom Studio РІР‚вЂќ service worker: Р С•РЎвЂћР В»Р В°Р в„–Р Р…-Р С•Р В±Р С•Р В»Р С•РЎвЂЎР С”Р В° РЎРѓР В°Р в„–РЎвЂљР В°.
    Р С™РЎРЊРЎв‚¬Р С‘РЎР‚РЎС“Р ВµРЎвЂљ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎвЂћР В°Р в„–Р В»РЎвЂ№ РЎРѓР Р†Р С•Р ВµР С–Р С• origin; Р В·Р В°Р С—РЎР‚Р С•РЎРѓРЎвЂ№ Р С” Supabase Р С‘Р Т‘РЎС“РЎвЂљ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎвЂЎР ВµРЎР‚Р ВµР В· РЎРѓР ВµРЎвЂљРЎРЉ. */
-const CACHE = 'bloom-studio-shell-v222';
+const CACHE = 'bloom-studio-shell-v223';
 const SHELL = [
   './',
   './index.html',
@@ -74,20 +74,27 @@ self.addEventListener('push', function (event) {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = { title: 'Bloom Studio', body: event.data ? event.data.text() : '' }; }
   const title = data.title || 'Bloom Studio';
+  const body = data.body || '';
+  const isCall = /ВХОДЯЩИЙ ЗВОНОК/i.test(String(title) + ' ' + String(body));
   const opts = {
-    body: data.body || '',
+    body: body,
     icon: './icons/icon-192.png',
     badge: './icons/icon-192.png',
-    tag: data.tag || ('bloom-' + Date.now()),
+    tag: isCall ? (data.tag || ('bloom-call-' + Date.now())) : (data.tag || ('bloom-' + Date.now())),
     renotify: true,
-    data: { url: data.url || './' }
+    requireInteraction: isCall,
+    vibrate: isCall ? [500, 250, 500, 250, 700] : undefined,
+    actions: isCall ? [{ action: 'accept', title: 'Принять' }, { action: 'decline', title: 'Отклонить' }] : undefined,
+    data: { url: data.url || './', call: isCall }
   };
   event.waitUntil(self.registration.showNotification(title, opts));
 });
 
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
-  const target = (event.notification.data && event.notification.data.url) || './';
+  let target = (event.notification.data && event.notification.data.url) || './';
+  const isCall = !!(event.notification.data && event.notification.data.call);
+  if (isCall && event.action) target += (target.indexOf('?') >= 0 ? '&' : '?') + 'call_action=' + encodeURIComponent(event.action);
   event.waitUntil((async function () {
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const c of list) {

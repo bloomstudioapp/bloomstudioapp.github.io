@@ -77,9 +77,9 @@ function updateCallUI(mode) {
   if (remote) remote.style.display = _call.video ? '' : 'none';
   if (local) local.style.display = _call.video ? '' : 'none';
   if (actions) {
-    actions.innerHTML = '<button type="button" class="call-btn ghost" data-call-action="mute" aria-label="Микрофон">' + icon(_call.muted ? 'mic' : 'mic') + '</button>' +
-      (_call.video ? '<button type="button" class="call-btn ghost" data-call-action="video" aria-label="Камера">' + icon('video') + '</button>' : '') +
-      '<button type="button" class="call-btn ghost" data-call-action="switch" aria-label="Сменить камеру">' + icon('refresh') + '</button>' +
+    actions.innerHTML = '<button type="button" class="call-btn ghost' + (_call.muted ? ' active' : '') + '" data-call-action="mute" aria-label="' + (_call.muted ? 'Включить микрофон' : 'Выключить микрофон') + '" title="' + (_call.muted ? 'Включить микрофон' : 'Выключить микрофон') + '">' + icon('mic') + '</button>' +
+      (_call.video ? '<button type="button" class="call-btn ghost" data-call-action="video" aria-label="Камера" title="Камера">' + icon('video') + '</button>' : '') +
+      (_call.video ? '<button type="button" class="call-btn ghost" data-call-action="switch" aria-label="Перевернуть камеру" title="Перевернуть камеру">' + icon('refresh') + '</button>' : '') +
       '<button type="button" class="call-btn hangup" data-call-action="end" aria-label="Завершить звонок">' + icon('phone') + '</button>';
   }
 }
@@ -175,6 +175,33 @@ async function callCreateOffer() {
     callSendSignal({ type: 'offer', callId: _call.callId, to: _call.other, video: _call.video, sdp: pc.localDescription });
   } catch (e) { toast('Не удалось начать звонок: ' + ((e && e.message) || e)); endCall(true, 'Ошибка'); }
 }
+function callSendPush(to, callId, video) {
+  try {
+    if (!to || typeof Backend === 'undefined' || !Backend.notify) return;
+    const t = (state.threads || []).find(function (x) { return (x.participants || []).indexOf(to) !== -1 && (x.participants || []).indexOf(state.currentUserId) !== -1; });
+    const base = t ? ('messages/' + t.id) : 'messages';
+    const link = base + '?call=' + encodeURIComponent(callId) + '&from=' + encodeURIComponent(state.currentUserId) + '&video=' + (video ? '1' : '0');
+    Backend.notify(to, 'messages', '📞 ВХОДЯЩИЙ ЗВОНОК — звонит вам', link).catch(function () {});
+  } catch (e) { /* ignore */ }
+}
+function handleCallDeepLink() {
+  try {
+    const h = String(location.hash || '');
+    if (h.indexOf('call=') === -1 || !state.currentUserId) return;
+    const qi = h.indexOf('?'); if (qi === -1) return;
+    const params = {};
+    h.slice(qi + 1).split('&').forEach(function (p) { const kv = p.split('='); if (kv[0]) params[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || ''); });
+    const clean = h.slice(0, qi);
+    try { history.replaceState(null, '', location.pathname + location.search + clean); } catch (e) { /* ignore */ }
+    if (!params.call || !params.from || params.from === state.currentUserId) return;
+    if (_call.callId) return;
+    _call = { callId: params.call, other: params.from, role: 'callee', video: params.video === '1', pc: null, stream: null, pendingIce: [], connected: false, muted: false };
+    updateCallUI('incoming');
+    if (params.call_action === 'accept') setTimeout(function () { if (_call.callId) acceptCall(); }, 300);
+    else if (params.call_action === 'decline') setTimeout(function () { if (_call.callId) declineCall(); }, 200);
+    else toast('Входящий звонок от ' + callPeerName(params.from));
+  } catch (e) { /* ignore */ }
+}
 function startCall(peerId, video) {
   if (!callSupported()) { toast('Звонки не поддерживаются на этом устройстве.'); return; }
   if (!Backend || Backend.mode !== 'supabase' || !Backend.client) { toast('Звонки доступны после входа в облачный аккаунт.'); return; }
@@ -184,6 +211,7 @@ function startCall(peerId, video) {
   _call = { callId: uid('call'), other: peerId, role: 'caller', video: !!video, pc: null, stream: null, pendingIce: [], connected: false, muted: false, timeout: null };
   updateCallUI('outgoing');
   callSendSignal({ type: 'invite', callId: _call.callId, to: peerId, video: !!video });
+  callSendPush(peerId, _call.callId, !!video);
   const cid = _call.callId;
   _call.timeout = setTimeout(function () {
     if (_call.callId === cid && !_call.connected) { toast('Абонент не отвечает.'); endCall(true, ''); }
@@ -211,6 +239,7 @@ function toggleCallMute() {
   if (!_call.stream) return;
   _call.muted = !_call.muted;
   _call.stream.getAudioTracks().forEach(function (t) { t.enabled = !_call.muted; });
+  updateCallUI(_call.connected ? 'connected' : (_call.role === 'caller' ? 'outgoing' : 'connecting'));
   toast(_call.muted ? 'Микрофон выключен.' : 'Микрофон включён.');
 }
 function toggleCallVideo() {
@@ -230,15 +259,24 @@ function toggleCallVideo() {
   tracks.forEach(function (t) { t.enabled = enabled; });
   toast(enabled ? 'Камера включена.' : 'Камера выключена.');
 }
-function switchCallCamera() {
+async function switchCallCamera() {
   if (!_call.stream) return;
   const tracks = _call.stream.getVideoTracks(); if (!tracks.length) return;
   const track = tracks[0];
   const cur = track.getSettings ? (track.getSettings().facingMode || 'user') : 'user';
   const next = cur === 'user' ? 'environment' : 'user';
   try {
-    track.applyConstraints({ facingMode: next }).then(function () { toast(next === 'user' ? 'Фронтальная камера.' : 'Задняя камера.'); }).catch(function () { toast('Не удалось сменить камеру.'); });
-  } catch (e) { /* ignore */ }
+    const vs = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: next } }, audio: false });
+    const nt = vs.getVideoTracks()[0]; if (!nt) throw new Error('no camera');
+    if (_call.pc) { const sender = _call.pc.getSenders().find(function (s) { return s.track && s.track.kind === 'video'; }); if (sender && sender.replaceTrack) await sender.replaceTrack(nt); }
+    try { _call.stream.removeTrack(track); } catch (e) { /* ignore */ }
+    try { track.stop(); } catch (e) { /* ignore */ }
+    _call.stream.addTrack(nt);
+    callLocalStream(_call.stream);
+    toast(next === 'user' ? 'Фронтальная камера.' : 'Задняя камера.');
+  } catch (e) {
+    try { await track.applyConstraints({ facingMode: next }); toast(next === 'user' ? 'Фронтальная камера.' : 'Задняя камера.'); } catch (e2) { toast('Не удалось сменить камеру.'); }
+  }
 }
 function endCall(notify, message) {
   const c = _call;
@@ -303,5 +341,6 @@ function handleCallSignal(p) {
 }
 
 /* Канал для входящих звонков поднимается после входа в аккаунт */
-window.addEventListener('load', function () { setTimeout(function () { try { ensureCallChannel(); } catch (e) { /* ignore */ } }, 2500); });
+window.addEventListener('load', function () { setTimeout(function () { try { ensureCallChannel(); handleCallDeepLink(); } catch (e) { /* ignore */ } }, 1500); });
+window.addEventListener('hashchange', function () { try { handleCallDeepLink(); } catch (e) { /* ignore */ } });
 window.addEventListener('beforeunload', function () { try { if (_call.callId) endCall(true, ''); } catch (e) { /* ignore */ } });
