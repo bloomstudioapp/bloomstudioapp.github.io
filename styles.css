@@ -1478,3 +1478,6 @@ body.chat-fullscreen .msg-layout.has-thread{z-index:90!important}
 .sv-like .ic,.sv-views .ic{width:16px;height:16px}
 @keyframes likePop{0%{transform:scale(.7)}55%{transform:scale(1.25)}100%{transform:scale(1)}}
 .story-view .sv-like:active{transform:scale(.94)}
+
+/* v205 no-like-blink */
+.container,.view{animation:none!important}
