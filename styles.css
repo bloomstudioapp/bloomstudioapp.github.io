@@ -1335,6 +1335,11 @@ a:hover .avatar,.follow-who:hover .avatar{transform:scale(1.05)}
 .chat{position:relative;overflow:hidden}
 .chat-wall-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;opacity:.92}
 .chat.has-wall .chat-scroll,.chat.has-wall .chat-head,.chat.has-wall #chat-attach,.chat.has-wall #chat-emoji-slot,.chat.has-wall .composer-bar{position:relative;z-index:1}
+/* Меню «три точки» должно быть выше прокручиваемой переписки и на обоях чата */
+.chat-head{position:relative;z-index:40}
+.chat.has-wall .chat-head{z-index:40}
+.chat-menu:not([open]) .chat-menu-panel{display:none}
+.chat-menu[open] .chat-menu-panel{display:flex;z-index:60}
 .chat.has-wall .chat-scroll{background:linear-gradient(rgba(10,14,28,.22),rgba(10,14,28,.28))}
 .photo-sticker{background:transparent!important;border:none!important;padding:0!important;box-shadow:none!important;display:inline-flex;align-items:center;justify-content:center;max-width:190px}
 .photo-sticker img{max-width:180px;max-height:180px;width:auto;height:auto;display:block;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.18));transition:transform .2s ease}
