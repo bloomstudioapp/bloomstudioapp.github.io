@@ -223,6 +223,7 @@ function threadItemHTML(t) {
     '<span class="prev' + (un ? ' unread' : '') + '">' + esc(prev) + '</span></span></a>';
 }
 
+function groupWallStyle(w) { if (!w) return ''; if (w.type === 'preset') { const p = CHAT_WALLS.find(x => x.id === w.value); return (p && p.bg) ? ('background:' + p.bg + ';') : ''; } if (w.type === 'image' && w.value) { const u = String(w.value).replace(/["'\\\n\r]/g, ''); return "background-image:linear-gradient(rgba(0,0,0,.16),rgba(0,0,0,.16)),url('" + u + "');background-size:cover;background-position:center;"; } return ''; }
 function chatAttachHTML() {
   let out = '';
   if (ui.rec) {
@@ -376,8 +377,11 @@ function chatPaneHTML(t) {
     banner = '<div class="chat-banner" role="status">' + icon('cloud') + '<span>В очереди: ' + qCount + '. Нажмите «Отправить сейчас», чтобы доставить.</span><button class="btn sm dark" type="button" data-action="flush-queue">Отправить сейчас</button></div>';
   }
   const draft = (state.drafts || {})[t.id] || '';
-  const wall = (typeof getChatWall === 'function') ? getChatWall(t.id) : null;
-  const wallStyle = (wall && wall.type !== 'video' && typeof chatWallStyle === 'function') ? chatWallStyle(t.id) : '';
+  const isGroup = t.kind === 'group';
+  const canManageGroup = isGroup && (t.ownerId === me.id || (t.admins || []).indexOf(me.id) !== -1);
+  const localWall = (typeof getChatWall === 'function') ? getChatWall(t.id) : null;
+  const wall = (isGroup && t.wallType) ? { type: t.wallType, value: t.wallValue || '' } : localWall;
+  const wallStyle = (wall && wall.type !== 'video') ? (isGroup ? groupWallStyle(wall) : (typeof chatWallStyle === 'function' ? chatWallStyle(t.id) : '')) : '';
   const wallVideo = (wall && wall.type === 'video') ? '<video class="chat-wall-video" src="' + esc(wall.value) + '" autoplay muted loop playsinline aria-hidden="true"></video>' : '';
   return '<section class="chat' + (wall ? ' has-wall' : '') + '" aria-label="Диалог с ' + esc(peer.name) + '">' +
     '<div class="chat-head">' +
@@ -386,12 +390,18 @@ function chatPaneHTML(t) {
       '<div class="who"><strong>' + esc(peer.name) + '</strong><span id="chat-sub" data-handle="@' + esc(peer.handle) + '" aria-live="polite"' + (typingOn ? ' class="typing"' : '') + '>' + (typingOn ? 'печатает…' : '@' + esc(peer.handle)) + '</span></div>' +
       '<button class="icon-btn plain" type="button" data-action="call-audio" data-thread="' + t.id + '" aria-label="Аудиозвонок" title="Аудиозвонок">' + icon('phone') + '</button>' +
       '<button class="icon-btn plain" type="button" data-action="call-video" data-thread="' + t.id + '" aria-label="Видеозвонок" title="Видеозвонок">' + icon('video') + '</button>' +
-      '<button class="icon-btn plain" type="button" data-action="open-chat-theme" aria-label="Обои чата" title="Обои чата">' + icon('image') + '</button>' +
+      ((!isGroup || canManageGroup) ? '<button class="icon-btn plain" type="button" data-action="open-chat-theme" aria-label="Обои чата" title="Обои чата">' + icon('image') + '</button>' : '') +
       '<button class="icon-btn plain" type="button" data-nav="profile/' + peer.id + '" aria-label="Открыть профиль: ' + esc(peer.name) + '" title="Профиль">' + icon('user') + '</button>' +
       '<details class="chat-menu"><summary class="icon-btn plain" aria-label="Настройки чата" title="Настройки чата">' + icon('more') + '</summary>' +
         '<div class="chat-menu-panel">' +
           '<label class="switch" title="Не загружать фото автоматически"><input type="checkbox" role="switch" data-setting="eco" ' + (state.settings.eco ? 'checked' : '') + ' aria-label="Экономный режим"><span class="track"></span>Экономный режим</label>' +
           '<label class="switch" title="Проверить поведение при отсутствии сети"><input type="checkbox" role="switch" data-setting="offline" ' + (offline ? 'checked' : '') + ' aria-label="Нет сети (демо)"><span class="track"></span>Нет сети</label>' +
+          (isGroup ? '<button class="menu-item" type="button" data-action="group-info" data-thread="' + t.id + '">Участники (' + ((t.groupMembers || []).length) + ')</button>' +
+            (canManageGroup ? '<button class="menu-item" type="button" data-action="group-rename" data-thread="' + t.id + '">Переименовать</button>' : '') +
+            (canManageGroup ? '<button class="menu-item" type="button" data-action="group-add" data-thread="' + t.id + '">Добавить участника</button>' : '') +
+            (t.ownerId === me.id ? '<button class="menu-item" type="button" data-action="group-admin" data-thread="' + t.id + '">Назначить админа</button>' : '') +
+            (canManageGroup ? '<button class="menu-item" type="button" data-action="group-kick" data-thread="' + t.id + '">Исключить участника</button>' : '') +
+            '<button class="menu-item" type="button" data-action="group-leave" data-thread="' + t.id + '">Выйти из группы</button>' : '') +
         '</div>' +
       '</details>' +
     '</div>' +
@@ -427,7 +437,7 @@ function messagesView() {
   const searching = !!(ui.msgQuery || '').trim();
   return '' +
     '<div class="container">' +
-      '<div class="page-head"><div><h1>Сообщения</h1><p class="sub">Переписка внутри Bloom Studio. Поиск идёт по всем диалогам; при слабой сети сообщения ждут в очереди на устройстве.</p></div></div>' +
+      '<div class="page-head"><div><h1>Сообщения</h1><p class="sub">Переписка внутри Bloom Studio. Поиск идёт по всем диалогам; при слабой сети сообщения ждут в очереди на устройстве.</p></div><button class="btn primary sm" type="button" data-action="group-new">Новая группа</button></div>' +
       '<div class="card msg-layout' + (active ? ' has-thread' : '') + '">' +
         '<aside class="threads" aria-label="Диалоги">' +
           '<div class="threads-head">Диалоги</div>' +

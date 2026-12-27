@@ -1171,21 +1171,82 @@ const ACTIONS = {
     ui.modal = null; renderModal();
     if (typeof sendVideoNote === 'function') sendVideoNote(threadId, payload);
   },
+  async 'group-new'() {
+    if (typeof Backend === 'undefined' || Backend.mode !== 'supabase' || !Backend.client) { toast('Группы доступны в облачном режиме.'); return; }
+    const title = window.prompt('Название группы:'); if (title === null) return;
+    const raw = window.prompt('Ники участников через запятую (например @anna, @ivan):'); if (raw === null) return;
+    const handles = raw.split(/[,\s]+/).map(s => s.replace(/^@/, '').trim().toLowerCase()).filter(Boolean);
+    const ids = handles.map(h => { const u = state.users.find(x => String(x.handle || '').toLowerCase() === h); return u ? u.id : null; }).filter(Boolean);
+    try {
+      const res = await Backend.client.rpc('create_group_chat', { p_title: String(title || '').trim() || 'Группа', p_member_ids: ids });
+      if (res && res.error) throw new Error(res.error.message || String(res.error));
+      await Backend.refresh();
+      if (res && res.data) go('messages/' + res.data); else render();
+      toast('Группа создана.');
+    } catch (e) { toast('Не удалось создать группу: ' + ((e && e.message) || e)); }
+  },
+  async 'group-rename'(el) {
+    const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
+    const title = window.prompt('Новое название группы:', t.title || 'Группа'); if (title === null) return;
+    try { const r = await Backend.client.rpc('group_set_title', { p_conv: t.id, p_title: String(title).trim() }); if (r.error) throw new Error(r.error.message || String(r.error)); await Backend.refresh(); render(); toast('Название изменено.'); } catch (e) { toast('Не удалось переименовать: ' + ((e && e.message) || e)); }
+  },
+  'group-info'(el) {
+    const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
+    const lines = (t.groupMembers || []).map(m => { const u = userById(m.userId); return (u ? u.name + ' (@' + u.handle + ')' : m.userId) + (m.role === 'owner' ? ' — создатель' : m.role === 'admin' ? ' — админ' : ''); });
+    window.alert('Участники группы:\n' + lines.join('\n'));
+  },
+  async 'group-add'(el) {
+    const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
+    const h = window.prompt('Ник участника (@handle):'); if (h === null) return;
+    const u = state.users.find(x => String(x.handle || '').toLowerCase() === h.replace(/^@/, '').trim().toLowerCase()); if (!u) { toast('Пользователь не найден.'); return; }
+    try { const r = await Backend.client.rpc('group_add_member', { p_conv: t.id, p_user: u.id }); if (r.error) throw new Error(r.error.message || String(r.error)); await Backend.refresh(); render(); toast('Участник добавлен.'); } catch (e) { toast('Не удалось добавить: ' + ((e && e.message) || e)); }
+  },
+  async 'group-admin'(el) {
+    const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
+    const h = window.prompt('Кого сделать админом? Ник (@handle):'); if (h === null) return;
+    const u = state.users.find(x => String(x.handle || '').toLowerCase() === h.replace(/^@/, '').trim().toLowerCase()); if (!u) { toast('Пользователь не найден.'); return; }
+    try { const r = await Backend.client.rpc('group_set_admin', { p_conv: t.id, p_user: u.id, p_admin: true }); if (r.error) throw new Error(r.error.message || String(r.error)); await Backend.refresh(); render(); toast('Права админа выданы.'); } catch (e) { toast('Не удалось назначить: ' + ((e && e.message) || e)); }
+  },
+  async 'group-kick'(el) {
+    const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
+    const h = window.prompt('Кого исключить? Ник (@handle):'); if (h === null) return;
+    const u = state.users.find(x => String(x.handle || '').toLowerCase() === h.replace(/^@/, '').trim().toLowerCase()); if (!u) { toast('Пользователь не найден.'); return; }
+    try { const r = await Backend.client.rpc('group_remove_member', { p_conv: t.id, p_user: u.id }); if (r.error) throw new Error(r.error.message || String(r.error)); await Backend.refresh(); render(); toast('Участник исключён.'); } catch (e) { toast('Не удалось исключить: ' + ((e && e.message) || e)); }
+  },
+  async 'group-leave'(el) {
+    const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
+    if (!window.confirm('Выйти из группы?')) return;
+    try { const r = await Backend.client.rpc('group_remove_member', { p_conv: t.id, p_user: state.currentUserId }); if (r.error) throw new Error(r.error.message || String(r.error)); await Backend.refresh(); go('messages'); toast('Вы вышли из группы.'); } catch (e) { toast('Не удалось выйти: ' + ((e && e.message) || e)); }
+  },
   'open-chat-theme'() {
     if (ui.view !== 'messages' || !ui.param) return;
+    const t = state.threads.find(x => x.id === ui.param);
+    if (t && t.kind === 'group') { const me = viewer(); if (!(t.ownerId === me.id || (t.admins || []).indexOf(me.id) !== -1)) { toast('Менять фон группы могут только создатель и админы.'); return; } }
     ui.modal = { type: 'chat-theme', threadId: ui.param };
     renderModal();
   },
-  'chat-wall-set'(el) {
+  async 'chat-wall-set'(el) {
     const tid = (ui.modal && ui.modal.threadId) || ui.param; if (!tid) return;
     const id = el.dataset.wall || 'default';
+    const t = state.threads.find(x => x.id === tid);
+    if (t && t.kind === 'group') {
+      if (!(t.ownerId === viewer().id || (t.admins || []).indexOf(viewer().id) !== -1)) { toast('Менять фон группы могут только создатель и админы.'); return; }
+      try { const r = await Backend.client.rpc('group_set_wall', { p_conv: tid, p_type: id === 'default' ? null : 'preset', p_value: id === 'default' ? null : id }); if (r.error) throw new Error(r.error.message || String(r.error)); await Backend.refresh(); ui.modal = null; renderModal(); render(); toast(id === 'default' ? 'Обои группы сброшены.' : 'Обои группы изменены.'); } catch (e) { toast('Не удалось изменить фон: ' + ((e && e.message) || e)); }
+      return;
+    }
     if (id === 'default') setChatWall(tid, null);
     else if (!setChatWall(tid, { type: 'preset', value: id })) return;
     ui.modal = null; renderModal(); render();
     toast(id === 'default' ? 'Обои чата сброшены.' : 'Обои чата изменены.');
   },
-  'chat-wall-clear'() {
+  async 'chat-wall-clear'() {
     const tid = (ui.modal && ui.modal.threadId) || ui.param; if (!tid) return;
+    const t = state.threads.find(x => x.id === tid);
+    if (t && t.kind === 'group') {
+      if (!(t.ownerId === viewer().id || (t.admins || []).indexOf(viewer().id) !== -1)) { toast('Менять фон группы могут только создатель и админы.'); return; }
+      try { const r = await Backend.client.rpc('group_set_wall', { p_conv: tid, p_type: null, p_value: null }); if (r.error) throw new Error(r.error.message || String(r.error)); await Backend.refresh(); ui.modal = null; renderModal(); render(); toast('Обои группы убраны.'); } catch (e) { toast('Не удалось убрать фон: ' + ((e && e.message) || e)); }
+      return;
+    }
     setChatWall(tid, null);
     ui.modal = null; renderModal(); render();
     toast('Обои чата убраны.');
@@ -1830,6 +1891,12 @@ async function handleImageFiles(kind, fileList) {
     let val = d;
     try { if (Backend.mode === 'supabase') val = isVid ? await uploadVideo(d, 'walls') : await uploadImage(d, 'walls'); }
     catch (e2) { toast('Не удалось загрузить обои: ' + ((e2 && e2.message) || e2)); return; }
+    const tw = state.threads.find(x => x.id === tid);
+    if (tw && tw.kind === 'group') {
+      const meNow = viewer(); if (!(tw.ownerId === meNow.id || (tw.admins || []).indexOf(meNow.id) !== -1)) { toast('Менять фон группы могут только создатель и админы.'); return; }
+      try { const r = await Backend.client.rpc('group_set_wall', { p_conv: tid, p_type: isVid ? 'video' : 'image', p_value: val }); if (r.error) throw new Error(r.error.message || String(r.error)); await Backend.refresh(); ui.modal = null; renderModal(); render(); toast(isVid ? 'Живые видеообои группы установлены.' : 'Фон группы установлен.'); } catch (e) { toast('Не удалось загрузить фон: ' + ((e && e.message) || e)); }
+      return;
+    }
     if (!setChatWall(tid, { type: isVid ? 'video' : 'image', value: val })) return;
     ui.modal = null; renderModal(); render();
     toast(isVid ? 'Живые видеообои установлены.' : 'Свои обои чата установлены.');

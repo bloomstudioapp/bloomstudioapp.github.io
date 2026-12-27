@@ -162,7 +162,7 @@ function toast(text) {
 }
 
 /* ---------- chat helpers ---------- */
-function threadPeer(t) { const me = viewer(); const pid = t.participants.find(p => p !== me.id); return userById(pid); }
+function threadPeer(t) { const me = viewer(); if (t && t.kind === 'group') return { id: t.id, name: t.title || 'Группа', handle: '', avatar: t.avatarUrl || null, tone: 0 }; const pid = t.participants.find(p => p !== me.id); return userById(pid); }
 function lastMsg(t) { return t.messages.length ? t.messages[t.messages.length - 1] : null; }
 function lastAt(t) { const m = lastMsg(t); return m ? m.at : 0; }
 async function openChatWith(peerId, draft, ref) {
