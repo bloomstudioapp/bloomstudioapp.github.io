@@ -364,8 +364,8 @@ const Backend = {
       if (!list.length) return [];
       const q = makeQueries();
       const results = [];
-      for (let off = 0; off < list.length; off += 4) {
-        const chunk = list.slice(off, off + 4);
+      for (let off = 0; off < list.length; off += 12) {
+        const chunk = list.slice(off, off + 12);
         const part = await Promise.all(chunk.map(k => {
           try { return Promise.resolve(q[k]).catch(err => ({ error: { message: (err && err.message) || String(err) } })); }
           catch (err) { return Promise.resolve({ error: { message: (err && err.message) || String(err) } }); }
@@ -405,9 +405,13 @@ const Backend = {
     this._lastSnap = snap;
     this.lastError = errs.join('; ');
     try {
-      const cache = {};
-      ['profiles', 'follows', 'conversations', 'messages', 'notifications', 'reads', 'saved'].forEach(function (k) { cache[k] = snap[k] || []; });
-      localStorage.setItem('bloom-snapshot-v1:' + me, JSON.stringify(cache));
+      setTimeout(function () {
+        try {
+          const cache = {};
+          ['profiles', 'follows', 'conversations', 'messages', 'notifications', 'reads', 'saved'].forEach(function (k) { cache[k] = snap[k] || []; });
+          localStorage.setItem('bloom-snapshot-v1:' + me, JSON.stringify(cache));
+        } catch (e) { /* ignore */ }
+      }, 1500);
     } catch (e) { /* ignore */ }
     applySnapshot(snap);
     this._liveReady = true;
@@ -446,7 +450,7 @@ const Backend = {
     if (!this._poll) {
       this._poll = setInterval(() => {
         try { if (this.mode === 'supabase' && state.currentUserId && document.visibilityState === 'visible' && !this._busy) this.refresh(); } catch (e) { /* ignore */ }
-      }, 90000);
+      }, 45000);
     }
     if (!this._visBound) {
       this._visBound = true;
@@ -469,7 +473,7 @@ const Backend = {
       this._timer = null;
       if (this.mode !== 'supabase' || !state.currentUserId || document.visibilityState !== 'visible' || this._busy) return;
       this.refresh();
-    }, 1800);
+    }, 900);
   },
   subscribeTyping() {
     if (this.typingChannel || !this.client || this.mode !== 'supabase') return;
