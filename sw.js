@@ -1,6 +1,6 @@
 /* Bloom Studio РІР‚вЂќ service worker: Р С•РЎвЂћР В»Р В°Р в„–Р Р…-Р С•Р В±Р С•Р В»Р С•РЎвЂЎР С”Р В° РЎРѓР В°Р в„–РЎвЂљР В°.
    Р С™РЎРЊРЎв‚¬Р С‘РЎР‚РЎС“Р ВµРЎвЂљ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎвЂћР В°Р в„–Р В»РЎвЂ№ РЎРѓР Р†Р С•Р ВµР С–Р С• origin; Р В·Р В°Р С—РЎР‚Р С•РЎРѓРЎвЂ№ Р С” Supabase Р С‘Р Т‘РЎС“РЎвЂљ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎвЂЎР ВµРЎР‚Р ВµР В· РЎРѓР ВµРЎвЂљРЎРЉ. */
-const CACHE = 'bloom-studio-shell-v223';
+const CACHE = 'bloom-studio-shell-v224';
 const SHELL = [
   './',
   './index.html',
@@ -73,20 +73,18 @@ self.addEventListener('fetch', function (event) {
 self.addEventListener('push', function (event) {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = { title: 'Bloom Studio', body: event.data ? event.data.text() : '' }; }
-  const title = data.title || 'Bloom Studio';
   const body = data.body || '';
-  const isCall = /ВХОДЯЩИЙ ЗВОНОК/i.test(String(title) + ' ' + String(body));
+  const isCall = /ВХОДЯЩИЙ ЗВОНОК/i.test(String(data.title || '') + ' ' + String(body));
+  const title = isCall ? 'Входящий звонок' : (data.title || 'Bloom Studio');
   const opts = {
     body: body,
     icon: './icons/icon-192.png',
     badge: './icons/icon-192.png',
     tag: isCall ? (data.tag || ('bloom-call-' + Date.now())) : (data.tag || ('bloom-' + Date.now())),
     renotify: true,
-    requireInteraction: isCall,
-    vibrate: isCall ? [500, 250, 500, 250, 700] : undefined,
-    actions: isCall ? [{ action: 'accept', title: 'Принять' }, { action: 'decline', title: 'Отклонить' }] : undefined,
     data: { url: data.url || './', call: isCall }
   };
+  if (isCall) { opts.requireInteraction = true; opts.vibrate = [500, 250, 500, 250, 700]; opts.actions = [{ action: 'accept', title: 'Принять' }, { action: 'decline', title: 'Отклонить' }]; }
   event.waitUntil(self.registration.showNotification(title, opts));
 });
 

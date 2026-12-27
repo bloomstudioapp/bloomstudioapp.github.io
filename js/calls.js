@@ -181,7 +181,7 @@ function callSendPush(to, callId, video) {
     const t = (state.threads || []).find(function (x) { return (x.participants || []).indexOf(to) !== -1 && (x.participants || []).indexOf(state.currentUserId) !== -1; });
     const base = t ? ('messages/' + t.id) : 'messages';
     const link = base + '?call=' + encodeURIComponent(callId) + '&from=' + encodeURIComponent(state.currentUserId) + '&video=' + (video ? '1' : '0');
-    Backend.notify(to, 'messages', '📞 ВХОДЯЩИЙ ЗВОНОК — звонит вам', link).catch(function () {});
+    Backend.notify(to, 'call', '📞 ВХОДЯЩИЙ ЗВОНОК — звонит вам', link).catch(function () {});
   } catch (e) { /* ignore */ }
 }
 function handleCallDeepLink() {

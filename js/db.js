@@ -1035,9 +1035,12 @@ async function dbMarkThreadRead(threadId) {
 
 async function dbMarkNotifRead(id) {
   const n = state.notifications.find(x => x.id === id); if (!n) return;
+  const me = state.currentUserId;
   n.read = true;
-  if (Backend.mode === 'supabase' && Backend.client) {
-    try { await Backend.client.from('notifications').update({ read: true }).eq('id', id); } catch (e) { /* ignore */ }
+  if (Backend.mode === 'supabase' && Backend.client && me) {
+    let ok = false;
+    try { const res = await Backend.client.from('notifications').update({ read: true }).eq('id', id).eq('user_id', me); if (!res || !res.error) ok = true; } catch (e) { /* ignore */ }
+    if (!ok) { try { const rr = await Backend.client.rpc('mark_notification_read', { p_id: id }); if (!rr || !rr.error) ok = true; } catch (e) { /* ignore */ } }
   } else save();
 }
 async function dbMarkAllNotifsRead() {
