@@ -1523,3 +1523,19 @@ body.chat-fullscreen .msg-layout.has-thread{z-index:90!important}
 .call-btn.ghost{background:rgba(255,255,255,.16)}
 .call-overlay.incoming .call-btn{width:68px;height:68px}
 @media (max-width:720px){.call-videos video{max-height:none}.call-card{padding:12px}}
+
+/* visual polish v230 */
+html{scroll-behavior:smooth}
+::selection{background:rgba(232,93,143,.22)}
+button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #e85d8f;outline-offset:2px}
+.card{border-radius:20px;box-shadow:0 8px 28px rgba(20,16,30,.06)}
+.btn{transition:transform .15s ease,box-shadow .2s ease,opacity .2s ease}
+.btn:active{transform:scale(.97)}
+.btn.primary{box-shadow:0 6px 18px rgba(232,93,143,.28)}
+.thread,.notif,.menu-item{transition:background .18s ease,transform .15s ease}
+.thread:hover,.notif:hover{transform:translateY(-1px)}
+img,video{max-width:100%}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-thumb{background:rgba(120,100,120,.25);border-radius:999px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

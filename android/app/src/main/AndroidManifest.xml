@@ -14,7 +14,7 @@
         android:label="Bloom Studio"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:theme="@style/BloomTheme"
         android:hardwareAccelerated="true"
         android:usesCleartextTraffic="false"
         android:supportsRtl="true">
