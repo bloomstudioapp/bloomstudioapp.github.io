@@ -396,6 +396,7 @@ function msgHTML(m, t) {
   }
   meta += '<button class="msg-act" type="button" data-action="msg-reply" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Ответить на сообщение" title="Ответить">' + icon('reply') + '</button>';
   if (m.text) meta += '<button class="msg-act" type="button" data-action="msg-forward" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Переслать" title="Переслать">↪</button>';
+  if (m.text) meta += '<button class="msg-act" type="button" data-action="msg-pin" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Закрепить" title="Закрепить">📌</button>';
   if (own && m.text) meta += '<button class="msg-act" type="button" data-action="msg-edit" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Редактировать" title="Редактировать">✎</button>';
   if (m.text) meta += '<button class="msg-act" type="button" data-action="msg-copy" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Скопировать текст сообщения" title="Скопировать">' + icon('copy') + '</button>';
   if (own) meta += '<button class="msg-del" type="button" data-action="msg-delete" data-thread="' + t.id + '" data-id="' + m.id + '" aria-label="Удалить сообщение" title="Удалить">' + icon('trash') + '</button>';
@@ -437,6 +438,8 @@ function chatPaneHTML(t) {
   const wall = (isGroup && t.wallType) ? { type: t.wallType, value: t.wallValue || '' } : localWall;
   const wallStyle = (wall && wall.type !== 'video') ? (isGroup ? groupWallStyle(wall) : (typeof chatWallStyle === 'function' ? chatWallStyle(t.id) : '')) : '';
   const wallVideo = (wall && wall.type === 'video') ? '<video class="chat-wall-video" src="' + esc(wall.value) + '" autoplay muted loop playsinline aria-hidden="true"></video>' : '';
+  const pinned = t.messages.filter(m => m.pinned);
+  const pinnedBanner = pinned.length ? '<div class="chat-pinned" style="padding:6px 12px;font-size:12px;background:rgba(232,93,143,.08);border-bottom:1px solid var(--border)">📌 ' + esc(String(pinned[pinned.length - 1].text || 'Закреплённое сообщение').slice(0, 120)) + '</div>' : '';
   return '<section class="chat' + (wall ? ' has-wall' : '') + '" aria-label="Диалог с ' + esc(peer.name) + '">' +
     '<div class="chat-head">' +
       '<button class="icon-btn plain chat-back" type="button" data-nav="messages" aria-label="К списку диалогов">' + icon('arrow-left') + '</button>' +
@@ -467,7 +470,7 @@ function chatPaneHTML(t) {
       '</details>' +
     '</div>' +
     banner +
-    wallVideo + '<div class="chat-scroll' + (wallStyle ? ' has-wall' : '') + '" id="chat-scroll"' + (wallStyle ? ' style="' + wallStyle + '"' : '') + '>' + (t.messages.length ? list : '<div class="chat-empty">' + icon('chat') + '<strong>Начните разговор</strong><span>Напишите автору первым — сообщение появится здесь.</span></div>') + '</div>' +
+    pinnedBanner + wallVideo + '<div class="chat-scroll' + (wallStyle ? ' has-wall' : '') + '" id="chat-scroll"' + (wallStyle ? ' style="' + wallStyle + '"' : '') + '>' + (t.messages.length ? list : '<div class="chat-empty">' + icon('chat') + '<strong>Начните разговор</strong><span>Напишите автору первым — сообщение появится здесь.</span></div>') + '</div>' +
     '<div id="chat-attach">' + chatAttachHTML() + '</div>' +
     '<div id="chat-emoji-slot">' + emojiPanelHTML() + '</div>' +
     '<div class="quick-replies"><button type="button" data-action="msg-quick" data-text="Привет! 👋">Привет! 👋</button><button type="button" data-action="msg-quick" data-text="Спасибо!">Спасибо!</button><button type="button" data-action="msg-quick" data-text="Скоро отвечу 🙂">Скоро отвечу 🙂</button></div>' +

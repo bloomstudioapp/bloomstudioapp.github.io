@@ -1347,6 +1347,15 @@ const ACTIONS = {
     if (node) { try { node.scrollIntoView({ block: 'center' }); } catch (e) { } node.classList.add('flash'); setTimeout(function () { try { node.classList.remove('flash'); } catch (e) { } }, 2600); }
     toast('Найдено сообщений: ' + hits.length);
   },
+  async 'msg-pin'(el) {
+    const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
+    const m = t.messages.find(x => x.id === el.dataset.id); if (!m) return;
+    const on = !m.pinned;
+    try {
+      if (Backend.mode === 'supabase' && Backend.client) { const r = await Backend.client.from('messages').update({ pinned_at: on ? new Date().toISOString() : null, pinned_by: on ? state.currentUserId : null }).eq('id', m.id); if (r.error) throw new Error(r.error.message || String(r.error)); }
+      m.pinned = on; render(); toast(on ? 'Сообщение закреплено.' : 'Сообщение откреплено.');
+    } catch (e) { toast('Не удалось закрепить: ' + ((e && e.message) || e)); }
+  },
   'msg-copy'(el) {
     const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
     const m = t.messages.find(x => x.id === el.dataset.id); if (!m || !m.text) return;

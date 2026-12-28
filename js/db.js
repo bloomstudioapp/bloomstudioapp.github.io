@@ -124,7 +124,7 @@ function applySnapshot(s) {
     const groupMembers = cmBy[c.id] || [];
     const peerId = c.user_a === meId ? c.user_b : c.user_a;
     const convReads = readsBy[c.id] || {};
-    const msgs = (msgsBy[c.id] || []).map(m => {
+    const msgs = (msgsBy[c.id] || []).filter(m => !m.deleted_for_all).map(m => {
       const at = Date.parse(m.created_at) || now;
       return {
         id: m.id, from: m.sender_id, text: m.text || '', image: m.image_url || null,
@@ -134,6 +134,7 @@ function applySnapshot(s) {
         reactions: (m.reactions && typeof m.reactions === 'object') ? m.reactions : {},
         ref: (m.ref_type && m.ref_id) ? { type: m.ref_type, id: m.ref_id } : null,
         reply: m.reply || null,
+        pinned: !!m.pinned_at, pinnedBy: m.pinned_by || null,
         at: at, status: 'sent',
         read: m.sender_id === meId ? ((convReads[peerId] || 0) >= at) : false
       };
