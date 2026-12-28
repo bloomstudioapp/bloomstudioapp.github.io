@@ -1564,3 +1564,6 @@ img,video{max-width:100%}
 .q-sticker{position:relative;flex:0 0 auto}
 .q-sticker .sticker-item{width:48px;height:48px;padding:4px}
 .q-fav{position:absolute;right:-4px;top:-4px;border:0;background:var(--surface,#fff);border-radius:50%;width:20px;height:20px;font-size:12px;cursor:pointer;color:#e85d8f;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+
+/* v246 no blink */
+.view,.container,.card,.thread,.notif,.msg,.message,.bubble,.react-chip,.badge,.bottom-nav a.active::before,.like-btn .ic,.act.like-btn .ic,.modal,.modal-backdrop{animation:none!important}
