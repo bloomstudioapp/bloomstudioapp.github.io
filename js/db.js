@@ -151,6 +151,8 @@ function applySnapshot(s) {
   state.services = services; state.orders = orders; state.reviews = reviews; state.threads = threads; state.notifications = notifications;
   state.reports = reports;
   state.musicTracks = (s.music_tracks || []).map(m => ({ id: m.id, title: m.title || 'Без названия', artist: m.artist || '', url: m.audio_url, at: Date.parse(m.created_at) || now }));
+  state.postCollections = (s.post_collections || []).map(c => ({ id: c.id, userId: c.user_id, name: c.name || 'Коллекция', at: Date.parse(c.created_at) || now, postIds: (s.collection_posts || []).filter(x => x.collection_id === c.id).map(x => x.post_id) }));
+  state.highlights = (s.story_highlights || []).map(h => ({ id: h.id, userId: h.user_id, title: h.title || 'Актуальное', cover: h.cover_url || null, at: Date.parse(h.created_at) || now, storyIds: (s.story_highlight_items || []).filter(x => x.highlight_id === h.id).map(x => x.story_id) }));
   state.wishes = (s.wishes || []).map(w => ({ id: w.id, userId: w.user_id, title: w.title, desc: w.description || '', budget: w.budget || 0, deadline: w.deadline || '', status: w.status || 'open', at: Date.parse(w.created_at) || now }));
   const pmm = groupBy(s.pool_members || [], 'pool_id');
   state.pools = (s.pools || []).map(x => ({ id: x.id, userId: x.user_id, title: x.title, desc: x.description || '', image: x.image_url || null, price: x.price || 0, target: x.target || 3, deadline: Date.parse(x.deadline) || 0, at: Date.parse(x.created_at) || now, members: (pmm[x.id] || []).map(m => m.user_id) }));
@@ -346,6 +348,10 @@ const Backend = {
       story_likes: c.from('story_likes').select('*'),
       story_views: c.from('story_views').select('*'),
       music_tracks: c.from('music_tracks').select('*').order('created_at', { ascending: false }).limit(1000),
+      post_collections: c.from('post_collections').select('*').order('created_at', { ascending: false }).limit(200),
+      collection_posts: c.from('collection_posts').select('*').limit(2000),
+      story_highlights: c.from('story_highlights').select('*').order('created_at', { ascending: false }).limit(300),
+      story_highlight_items: c.from('story_highlight_items').select('*').limit(2000),
       works: c.from('works').select('*').order('created_at', { ascending: false }).limit(500),
       products: c.from('products').select('*').order('created_at', { ascending: false }).limit(500),
       services: c.from('services').select('*').order('created_at', { ascending: false }).limit(500),
