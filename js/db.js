@@ -278,10 +278,6 @@ const Backend = {
       });
     } catch (e) { /* ignore listener errors */ }
     try {
-      const mc = localStorage.getItem('bloom-me-cache');
-      if (mc) { const mu = JSON.parse(mc); if (mu && mu.id) { state.currentUserId = mu.id; if (!state.users || !state.users.length) state.users = [mu]; const raw = localStorage.getItem('bloom-snapshot-v1:' + mu.id); if (raw) { try { applySnapshot(JSON.parse(raw)); } catch (e) { /* ignore */ } } if (typeof render === 'function') render(); } }
-    } catch (e) { /* ignore */ }
-    try {
       const res = await this.client.auth.getSession();
       const session = res && res.data && res.data.session;
       if (session && session.user) {
