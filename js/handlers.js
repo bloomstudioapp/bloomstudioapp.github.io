@@ -1534,7 +1534,7 @@ const ACTIONS = {
     ui.modal = null; renderModal();
     if (n.link) go(n.link); else render();
   },
-  async 'notif-read-all'() { await dbMarkAllNotifsRead(); },
+  async 'notif-read-all'() { await dbMarkAllNotifsRead(); toast('Уведомления прочитаны.'); },
 
   /* Запрос разрешения на уведомления (окно как в обычном приложении) */
   async 'notif-allow'() {

@@ -278,6 +278,10 @@ const Backend = {
       });
     } catch (e) { /* ignore listener errors */ }
     try {
+      const mc = localStorage.getItem('bloom-me-cache');
+      if (mc) { const mu = JSON.parse(mc); if (mu && mu.id) { state.currentUserId = mu.id; if (!state.users || !state.users.length) state.users = [mu]; const raw = localStorage.getItem('bloom-snapshot-v1:' + mu.id); if (raw) { try { applySnapshot(JSON.parse(raw)); } catch (e) { /* ignore */ } } if (typeof render === 'function') render(); } }
+    } catch (e) { /* ignore */ }
+    try {
       const res = await this.client.auth.getSession();
       const session = res && res.data && res.data.session;
       if (session && session.user) {
@@ -1066,12 +1070,8 @@ async function dbMarkNotifRead(id) {
 async function dbMarkAllNotifsRead() {
   const me = meUser(); if (!me) return;
   const unread = state.notifications.filter(n => n.userId === me.id && !n.read);
-  unread.forEach(n => { n.read = true; });
-  if (Backend.mode === 'supabase' && Backend.client) {
-    let ok = false;
-    try { const res = await Backend.client.from('notifications').update({ read: true }).eq('user_id', me.id).eq('read', false); if (!res || !res.error) ok = true; } catch (e) { /* ignore */ }
-    if (!ok) { for (const n of unread) { try { await Backend.client.rpc('mark_notification_read', { p_id: n.id }); } catch (e) { /* ignore */ } } }
-  } else save();
+  for (const n of unread) { try { await dbMarkNotifRead(n.id); } catch (e) { /* ignore */ } }
+  if (!unread.length) save();
   if (typeof render === 'function') render();
 }
 
