@@ -324,6 +324,7 @@ const Backend = {
       setTimeout(() => { try { if (state.currentUserId && !this._busy) this.refresh(); } catch (e2) { /* ignore */ } }, 2500);
     }
     this.subscribe();
+    try { if (window.AndroidBridge && typeof AndroidBridge.getFcmToken === 'function') { const _t = AndroidBridge.getFcmToken(); if (_t) dbSaveDeviceToken(_t); } } catch (e) { /* ignore */ }
     if (typeof syncPushAfterLogin === 'function') { try { syncPushAfterLogin(); } catch (e) { /* ignore */ } }
     if (typeof maybeShowNotifPrompt === 'function') { setTimeout(function () { try { maybeShowNotifPrompt(); } catch (e) { /* ignore */ } }, 1200); }
   },
@@ -1034,6 +1035,13 @@ async function dbMarkThreadRead(threadId) {
   t.unread[state.currentUserId] = 0;
   try {
     await Backend.client.from('conversation_reads').upsert({ conversation_id: threadId, user_id: state.currentUserId, last_read_at: new Date().toISOString() }, { onConflict: 'conversation_id,user_id' });
+  } catch (e) { /* ignore */ }
+}
+
+async function dbSaveDeviceToken(token) {
+  try {
+    if (!token || Backend.mode !== 'supabase' || !Backend.client || !state.currentUserId) return;
+    await Backend.client.from('device_tokens').upsert({ user_id: state.currentUserId, token: String(token), platform: 'android', updated_at: new Date().toISOString() }, { onConflict: 'user_id,token' });
   } catch (e) { /* ignore */ }
 }
 
