@@ -842,6 +842,7 @@ async function dbPublish(kind, data) {
       for (const img of (data.images || [])) urls.push(await uploadImage(img, 'posts'));
       const res = await c.from('posts').insert({ user_id: me.id, text: data.text || '', images: urls, category: data.category || '', tags: data.tags || [], visibility: data.visibility || 'all', before_after: !!data.beforeAfter, theme_key: data.themeKey || null, scheduled_at: data.scheduledAt || null });
       if (res.error) throw new Error(translateDbError(res.error));
+      try { const seen = {}; const re = /@([a-zA-Z0-9_]{3,20})/g; let mm; while ((mm = re.exec(String(data.text || '')))) { const h = mm[1].toLowerCase(); if (seen[h]) continue; seen[h] = 1; const u = (state.users || []).find(x => String(x.handle || '').toLowerCase() === h); if (u && u.id !== me.id) Backend.notify(u.id, 'system', 'упомянул вас в публикации.', 'profile/' + me.id).catch(() => { }); } } catch (e) { /* ignore */ }
     } else if (kind === 'story') {
       const url = await uploadImage(data.image, 'stories');
       const res = await c.from('stories').insert({ user_id: me.id, image_url: url, caption: data.caption || '', music_url: data.musicUrl || null, music_title: data.musicTitle || null, music_artist: data.musicArtist || null });
