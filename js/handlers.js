@@ -1335,6 +1335,16 @@ const ACTIONS = {
     if (ans === null) return; const idx = parseInt(ans, 10) - 1; const target = list[idx]; if (!target) { toast('Неверный номер чата.'); return; }
     try { await dbSendMessage(target.id, { text: m.text || '', image: m.image || null }); render(); toast('Сообщение переслано.'); } catch (e) { toast('Не удалось переслать: ' + ((e && e.message) || e)); }
   },
+  'chat-search'(el) {
+    const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
+    const q = window.prompt('Поиск по сообщениям чата:'); if (q === null) return;
+    const s = String(q).trim().toLowerCase(); if (!s) return;
+    const hits = t.messages.filter(m => String(m.text || '').toLowerCase().indexOf(s) !== -1);
+    if (!hits.length) { toast('Сообщения не найдены.'); return; }
+    const m = hits[hits.length - 1]; const node = document.getElementById('msg-' + m.id);
+    if (node) { try { node.scrollIntoView({ block: 'center' }); } catch (e) { } node.classList.add('flash'); setTimeout(function () { try { node.classList.remove('flash'); } catch (e) { } }, 2600); }
+    toast('Найдено сообщений: ' + hits.length);
+  },
   'msg-copy'(el) {
     const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
     const m = t.messages.find(x => x.id === el.dataset.id); if (!m || !m.text) return;
