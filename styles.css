@@ -1539,3 +1539,18 @@ img,video{max-width:100%}
 ::-webkit-scrollbar{width:6px;height:6px}
 ::-webkit-scrollbar-thumb{background:rgba(120,100,120,.25);border-radius:999px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* beauty v231 */
+@keyframes bloomFadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.card,.thread,.notif{animation:bloomFadeUp .24s ease both}
+.story-ring{background:conic-gradient(from 180deg,#ff8fc7,#ffd23f,#60b7ff,#ff8fc7)}
+.story-ring img{border:2px solid var(--bg,#fff)}
+.story-ring>svg,.story-ring>span{background:var(--surface,#fff);border-radius:50%}
+.chat-empty,.empty,.threads-empty{padding:36px 20px;text-align:center;opacity:.9}
+.chat-empty .ic,.empty .ic{width:44px;height:44px;margin:0 auto 10px;opacity:.6}
+.composer-bar{backdrop-filter:blur(10px);border-radius:22px;box-shadow:0 4px 18px rgba(20,16,30,.06)}
+.chat-menu-panel{box-shadow:0 12px 34px rgba(20,16,30,.16);border-radius:16px}
+.modal{border-radius:22px;box-shadow:0 24px 70px rgba(10,12,22,.28)}
+.toast{box-shadow:0 10px 28px rgba(10,12,22,.22);border-radius:999px}
+.msg,.message{animation:bloomFadeUp .18s ease both}
+@media (prefers-reduced-motion:reduce){.card,.thread,.notif,.msg,.message{animation:none!important}}
