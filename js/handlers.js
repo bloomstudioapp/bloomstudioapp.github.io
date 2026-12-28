@@ -1099,12 +1099,14 @@ const ACTIONS = {
     try { ta.focus(); ta.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
     try { ta.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* ignore */ }
   },
+  'sticker-fav'(el) { const st = el.dataset.sticker || ''; if (typeof toggleFavSticker === 'function') { toggleFavSticker(st); const slot = $('#chat-emoji-slot'); if (slot) slot.innerHTML = emojiPanelHTML(); } },
   'sticker-send'(el) {
     const ta = $('#msg-input');
     const f = ta ? ta.closest('form[data-form="message"]') : null;
     const threadId = (f && f.dataset.thread) || (ui.view === 'messages' ? ui.param : null);
     const st = el.dataset.sticker || '';
     if (!threadId || !st) return;
+    try { if (typeof pushRecentSticker === 'function') pushRecentSticker(st); } catch (e) { }
     return sendSticker(threadId, st);
   },
   'msg-reveal'(el) {

@@ -595,3 +595,8 @@ function announceIncoming(msgs, notifs) {
     showBrowserNotification('Bloom Studio', n.text || 'Новое уведомление', n.link || '');
   }
 }
+
+function getRecentStickers() { try { const a = JSON.parse(localStorage.getItem('bloom-recent-stickers-v1') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function pushRecentSticker(st) { try { if (!st) return; const a = getRecentStickers().filter(x => x !== st); a.unshift(st); localStorage.setItem('bloom-recent-stickers-v1', JSON.stringify(a.slice(0, 12))); } catch (e) { } }
+function getFavStickers() { try { const a = JSON.parse(localStorage.getItem('bloom-fav-stickers-v1') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function toggleFavSticker(st) { try { if (!st) return; const a = getFavStickers(); const i = a.indexOf(st); if (i === -1) a.unshift(st); else a.splice(i, 1); localStorage.setItem('bloom-fav-stickers-v1', JSON.stringify(a.slice(0, 12))); } catch (e) { } }

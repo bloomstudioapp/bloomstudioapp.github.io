@@ -1562,3 +1562,8 @@ img,video{max-width:100%}
 @keyframes likePop{0%{transform:scale(1)}45%{transform:scale(1.35)}100%{transform:scale(1)}}
 .empty::before{content:'✨';display:block;font-size:28px;margin-bottom:8px;opacity:.75}
 .achievement{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:linear-gradient(135deg,rgba(232,93,143,.14),rgba(255,210,63,.18));font-size:12px;font-weight:600;margin:4px 4px 0 0}
+
+.sticker-quick{display:flex;gap:6px;padding:8px 10px;overflow-x:auto;border-bottom:1px solid var(--border)}
+.q-sticker{position:relative;flex:0 0 auto}
+.q-sticker .sticker-item{width:48px;height:48px;padding:4px}
+.q-fav{position:absolute;right:-4px;top:-4px;border:0;background:var(--surface,#fff);border-radius:50%;width:20px;height:20px;font-size:12px;cursor:pointer;color:#e85d8f;box-shadow:0 2px 6px rgba(0,0,0,.12)}

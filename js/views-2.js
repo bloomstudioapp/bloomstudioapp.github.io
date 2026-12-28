@@ -207,6 +207,11 @@ function emojiPanelHTML() {
   if (!ui.emojiOpen) return '';
   const tab = ui.emojiTab === 'ny' ? 'ny' : (ui.emojiTab === 'photo' ? 'photo' : (ui.emojiTab === 'smile' ? 'smile' : 'pack'));
   const myStk = (typeof getMyStickers === 'function') ? getMyStickers() : [];
+  const recentStk = (typeof getRecentStickers === 'function') ? getRecentStickers() : [];
+  const favStk = (typeof getFavStickers === 'function') ? getFavStickers() : [];
+  const quickStk = [];
+  favStk.concat(recentStk).forEach(function (x) { if (x && quickStk.indexOf(x) === -1) quickStk.push(x); });
+  const quickHTML = quickStk.length ? '<div class="sticker-quick">' + quickStk.slice(0, 8).map(function (st) { var u = (typeof customStickerUrl === 'function') ? customStickerUrl(st) : ''; if (!u) return ''; var fav = favStk.indexOf(st) !== -1; return '<span class="q-sticker"><button type="button" class="sticker-item my-stk" data-action="sticker-send" data-sticker="' + esc(st) + '" aria-label="Отправить стикер"><img src="' + esc(u) + '" alt="Стикер"></button><button type="button" class="q-fav' + (fav ? ' on' : '') + '" data-action="sticker-fav" data-sticker="' + esc(st) + '" aria-label="В избранное">' + (fav ? '★' : '☆') + '</button></span>'; }).join('') + '</div>' : '';
   const items = tab === 'pack'
     ? BUILTIN_STICKERS.map(st => '<button type="button" class="sticker-item builtin-stk" data-action="sticker-send" data-sticker="[[stk:' + esc(st.url) + ']]" aria-label="Отправить стикер: ' + esc(st.label) + '"><img src="' + esc(st.url) + '" alt="' + esc(st.label) + '" loading="lazy"></button>').join('')
     : tab === 'ny'
@@ -216,6 +221,7 @@ function emojiPanelHTML() {
         '<label class="btn primary sm stk-upload" title="Сделать стикер из любого фото">' + icon('camera') + 'Из фото<input class="sr" type="file" accept="image/*" data-upload="stickerCreate" aria-label="Сделать стикер из фото"></label>'
       : EMOJI_SMILE.map(e => '<button type="button" class="emoji-item" data-action="emoji-insert" data-emoji="' + e + '" aria-label="Вставить смайлик ' + e + '">' + e + '</button>').join('');
   return '<div class="emoji-panel" id="chat-emoji" role="dialog" aria-label="Смайлики и стикеры">' +
+    quickHTML +
     '<div class="emoji-tabs" role="tablist">' +
       '<button type="button" role="tab" class="etab' + (tab === 'smile' ? ' active' : '') + '" aria-selected="' + (tab === 'smile') + '" data-action="emoji-tab" data-tab="smile">Смайлики</button>' +
       '<button type="button" role="tab" class="etab' + (tab === 'pack' ? ' active' : '') + '" aria-selected="' + (tab === 'pack') + '" data-action="emoji-tab" data-tab="pack">Стикеры</button>' +
