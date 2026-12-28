@@ -516,6 +516,7 @@ function createView() {
         '<div class="field"><label for="f-post-tags">Теги</label><input id="f-post-tags" type="text" placeholder="керамика, глазурь, процесс" value="' + esc(d.tags || '') + '"><span class="hint">Через запятую</span></div>' +
       '</div>' +
       '<div class="field"><label for="f-post-vis">Кто увидит</label><select id="f-post-vis"><option value="all"' + (!d.visibility || d.visibility === 'all' ? ' selected' : '') + '>Все пользователи</option><option value="followers"' + (d.visibility === 'followers' ? ' selected' : '') + '>Подписчики</option><option value="private"' + (d.visibility === 'private' ? ' selected' : '') + '>Только я</option></select></div>' +
+      '<div class="field"><label for="f-post-schedule">Отложить публикацию (необязательно)</label><input id="f-post-schedule" type="datetime-local"><span class="hint">Если указать будущее время — публикация появится в ленте позже</span></div>' +
       '<div class="check-list">' +
         '<label class="check-line"><input type="checkbox" id="f-post-ba"' + (d.beforeAfter ? ' checked' : '') + '> <span>' + icon('layers') + ' Слайдер «До/После» <span class="hint">первое фото — «До», второе — «После»</span></span></label>' +
         (typeof currentTheme === 'function' ? '<label class="check-line"><input type="checkbox" id="f-post-theme"' + (d.theme ? ' checked' : '') + '> <span>' + icon('sparkle') + ' Тема недели: «' + esc(currentTheme().title) + '»</span></label>' : '') +

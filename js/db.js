@@ -337,7 +337,7 @@ const Backend = {
     const makeQueries = () => ({
       profiles: c.from('profiles').select('*').limit(250),
       follows: c.from('follows').select('*').limit(1500),
-      posts: c.from('posts').select('*').order('created_at', { ascending: false }).limit(200),
+      posts: c.from('posts').select('*').or('scheduled_at.is.null,scheduled_at.lte.' + new Date().toISOString()).order('created_at', { ascending: false }).limit(200),
       post_likes: c.from('post_likes').select('*').limit(1200),
       post_views: c.from('post_views').select('*'),
       comments: c.from('comments').select('*').order('created_at', { ascending: true }).limit(800),
@@ -840,7 +840,7 @@ async function dbPublish(kind, data) {
     if (kind === 'post') {
       const urls = [];
       for (const img of (data.images || [])) urls.push(await uploadImage(img, 'posts'));
-      const res = await c.from('posts').insert({ user_id: me.id, text: data.text || '', images: urls, category: data.category || '', tags: data.tags || [], visibility: data.visibility || 'all', before_after: !!data.beforeAfter, theme_key: data.themeKey || null });
+      const res = await c.from('posts').insert({ user_id: me.id, text: data.text || '', images: urls, category: data.category || '', tags: data.tags || [], visibility: data.visibility || 'all', before_after: !!data.beforeAfter, theme_key: data.themeKey || null, scheduled_at: data.scheduledAt || null });
       if (res.error) throw new Error(translateDbError(res.error));
     } else if (kind === 'story') {
       const url = await uploadImage(data.image, 'stories');

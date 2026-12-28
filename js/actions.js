@@ -414,7 +414,9 @@ async function publishFromForm(kind, form) {
       beforeAfter: !!(baEl && baEl.checked && ui.pending.length >= 2),
       themeKey: (thEl && thEl.checked && typeof currentTheme === 'function') ? currentTheme().key : null
     };
-    doneText = 'Публикация вышла в ленту.'; target = 'home';
+    const sEl = document.getElementById('f-post-schedule'); const sRaw = sEl ? sEl.value : ''; let scheduledAt = null; if (sRaw) { const dt = new Date(sRaw); if (!isNaN(dt.getTime()) && dt.getTime() > Date.now() + 60000) scheduledAt = dt.toISOString(); }
+    data.scheduledAt = scheduledAt;
+    doneText = scheduledAt ? 'Публикация запланирована.' : 'Публикация вышла в ленту.'; target = 'home';
   } else if (kind === 'story') {
     if (!ui.pending.length) { toast('Выберите фото для истории.'); return; }
     const musicLabel = val('#f-story-music');
