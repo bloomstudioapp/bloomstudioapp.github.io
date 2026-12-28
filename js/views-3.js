@@ -424,11 +424,12 @@ function storyModalHTML() {
   const u = userById(s.userId), me = viewer();
   markStorySeen(s.id);
   try { if (typeof dbRecordStoryView === 'function') setTimeout(function () { dbRecordStoryView(s.id); }, 50); } catch (e) { /* ignore */ }
+  const filterCss = (s.filter && s.filter !== 'none') ? ({ warm: 'sepia(.3) saturate(1.3)', cool: 'hue-rotate(180deg) saturate(1.15)', bw: 'grayscale(1)', sepia: 'sepia(.85)', vivid: 'brightness(1.1) saturate(1.4) contrast(1.05)' }[s.filter] || 'none') : 'none';
   const musicHTML = s.music ? ('<div class="sv-music" style="padding:8px 14px"><div style="font-size:12px;margin-bottom:5px">♪ ' + esc(s.musicTitle || 'Музыка') + (s.musicArtist ? ' — ' + esc(s.musicArtist) : '') + '</div><audio controls autoplay loop playsinline src="' + esc(s.music) + '" style="width:100%;height:36px"></audio></div>') : '';
   return '<div class="story-view" role="dialog" aria-modal="true" tabindex="-1" aria-label="История: ' + esc(u.name) + '">' +
     '<div class="sv-progress" aria-hidden="true"><span></span></div>' +
     '<div class="sv-head">' + avatar(u, 34) + '<div class="who">' + esc(u.name) + '<span>' + timeAgo(s.at) + '</span></div><button class="modal-x" type="button" data-action="close-modal" aria-label="Закрыть историю">' + icon('close') + '</button></div>' +
-    '<div class="sv-media"><img src="' + imgSrc(s.ref) + '" alt="История: ' + esc(s.caption || u.name) + '"></div>' + musicHTML +
+    '<div class="sv-media"><img src="' + imgSrc(s.ref) + '" style="filter:' + filterCss + '" alt="История: ' + esc(s.caption || u.name) + '"></div>' + musicHTML +
     '<div class="sv-cap"><span>' + esc(s.caption || '') + '</span><span class="sv-stats"><button type="button" class="sv-like' + (((s.likes || []).indexOf(me.id) !== -1) ? ' on' : '') + '" data-action="story-like" data-id="' + s.id + '" aria-label="Нравится">' + icon('heart') + '<b>' + ((s.likes || []).length) + '</b></button><span class="sv-views">' + icon('eye') + ((s.views || []).length) + '</span></span><div class="sv-nav">' +
       '<button type="button" data-action="story-prev" aria-label="Предыдущая история"' + (ui.storyIdx <= 0 ? ' disabled' : '') + '>' + icon('arrow-left') + '</button>' +
       '<button type="button" data-action="story-next" aria-label="Следующая история"' + (ui.storyIdx >= list.length - 1 ? ' disabled' : '') + '>' + icon('arrow-right') + '</button>' +

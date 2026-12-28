@@ -422,7 +422,7 @@ async function publishFromForm(kind, form) {
     const musicLabel = val('#f-story-music');
     const music = musicLabel ? (state.musicTracks || []).find(t => ((t.artist ? t.artist + ' — ' : '') + t.title) === musicLabel) : null;
     if (musicLabel && !music) { toast('Выберите трек из списка или загрузите свой.'); const mEl = $('#f-story-music'); if (mEl) mEl.focus(); return; }
-    data = { image: ui.pending[0], caption: val('#f-story-cap').slice(0, 90), musicUrl: music ? music.url : null, musicTitle: music ? music.title : null, musicArtist: music ? music.artist : null };
+    data = { image: ui.pending[0], caption: val('#f-story-cap').slice(0, 90), filter: val('#f-story-filter') || 'none', musicUrl: music ? music.url : null, musicTitle: music ? music.title : null, musicArtist: music ? music.artist : null };
     doneText = 'История добавлена в ленту.'; target = 'home';
   } else if (kind === 'product') {
     const title = val('#f-prod-title'), price = parseInt(val('#f-prod-price'), 10), desc = val('#f-prod-desc');

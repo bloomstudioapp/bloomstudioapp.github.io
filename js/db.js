@@ -105,7 +105,7 @@ function applySnapshot(s) {
   const storyLikesBy = groupBy(s.story_likes || [], 'story_id');
   const storyViewsBy = groupBy(s.story_views || [], 'story_id');
   const stories = (s.stories || []).filter(x => !x.expires_at || Date.parse(x.expires_at) > now)
-    .map(st => ({ id: st.id, userId: st.user_id, ref: st.image_url, caption: st.caption || '', at: Date.parse(st.created_at) || now, likes: (storyLikesBy[st.id] || []).map(x => x.user_id), views: (storyViewsBy[st.id] || []).map(x => x.user_id), music: st.music_url || null, musicTitle: st.music_title || '', musicArtist: st.music_artist || '' }));
+    .map(st => ({ id: st.id, userId: st.user_id, ref: st.image_url, caption: st.caption || '', at: Date.parse(st.created_at) || now, likes: (storyLikesBy[st.id] || []).map(x => x.user_id), views: (storyViewsBy[st.id] || []).map(x => x.user_id), music: st.music_url || null, musicTitle: st.music_title || '', musicArtist: st.music_artist || '', filter: st.filter || 'none' }));
   const works = (s.works || []).map(w => ({ id: w.id, userId: w.user_id, title: w.title, collection: w.collection || 'Без коллекции', category: w.category || '', desc: w.description || '', image: w.image_url, likes: w.likes || 0, at: Date.parse(w.created_at) || now }));
   const products = (s.products || []).map(p => ({ id: p.id, userId: p.user_id, title: p.title, desc: p.description || '', price: p.price, category: p.category || '', image: p.image_url, secret: !!p.secret, at: Date.parse(p.created_at) || now }));
   const services = (s.services || []).map(sv => ({ id: sv.id, userId: sv.user_id, title: sv.title, desc: sv.description || '', priceFrom: sv.price_from, priceTo: sv.price_to || null, term: sv.term || 'По договорённости', examples: Array.isArray(sv.examples) ? sv.examples : [], secret: !!sv.secret, at: Date.parse(sv.created_at) || now }));
@@ -845,7 +845,7 @@ async function dbPublish(kind, data) {
       try { const seen = {}; const re = /@([a-zA-Z0-9_]{3,20})/g; let mm; while ((mm = re.exec(String(data.text || '')))) { const h = mm[1].toLowerCase(); if (seen[h]) continue; seen[h] = 1; const u = (state.users || []).find(x => String(x.handle || '').toLowerCase() === h); if (u && u.id !== me.id) Backend.notify(u.id, 'system', 'упомянул вас в публикации.', 'profile/' + me.id).catch(() => { }); } } catch (e) { /* ignore */ }
     } else if (kind === 'story') {
       const url = await uploadImage(data.image, 'stories');
-      const res = await c.from('stories').insert({ user_id: me.id, image_url: url, caption: data.caption || '', music_url: data.musicUrl || null, music_title: data.musicTitle || null, music_artist: data.musicArtist || null });
+      const res = await c.from('stories').insert({ user_id: me.id, image_url: url, caption: data.caption || '', music_url: data.musicUrl || null, music_title: data.musicTitle || null, music_artist: data.musicArtist || null, filter: data.filter || 'none' });
       if (res.error) throw new Error(translateDbError(res.error));
     } else if (kind === 'product') {
       const url = await uploadImage(data.image, 'products');
