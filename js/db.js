@@ -378,8 +378,8 @@ const Backend = {
       theme_votes: c.from('theme_votes').select('*').limit(2000)
     });
     const keys = Object.keys(makeQueries());
-    const CORE = ['profiles', 'follows', 'conversations', 'conversation_members', 'messages', 'reads', 'notifications', 'saved', 'stories', 'story_likes', 'story_views', 'posts'];
-    const FAST = ['profiles', 'follows', 'conversations', 'conversation_members', 'messages', 'reads', 'notifications', 'saved', 'posts'];
+    const CORE = ['profiles', 'follows', 'conversations', 'conversation_members', 'messages', 'reads', 'notifications', 'saved', 'stories', 'story_likes', 'story_views', 'posts', 'post_likes'];
+    const FAST = ['profiles', 'follows', 'conversations', 'conversation_members', 'messages', 'reads', 'notifications', 'saved', 'posts', 'post_likes'];
     const coreKeys = keys.filter(k => FAST.indexOf(k) !== -1);
     const otherKeys = keys.filter(k => FAST.indexOf(k) === -1);
     const snap = {}, errs = [];
