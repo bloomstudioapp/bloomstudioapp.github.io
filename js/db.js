@@ -104,7 +104,7 @@ function applySnapshot(s) {
   const now = Date.now();
   const storyLikesBy = groupBy(s.story_likes || [], 'story_id');
   const storyViewsBy = groupBy(s.story_views || [], 'story_id');
-  const stories = (s.stories || []).filter(x => !x.expires_at || Date.parse(x.expires_at) > now)
+  const stories = (s.stories || []).filter(x => x.expires_at && Date.parse(x.expires_at) > now)
     .map(st => ({ id: st.id, userId: st.user_id, ref: st.image_url, caption: st.caption || '', at: Date.parse(st.created_at) || now, likes: (storyLikesBy[st.id] || []).map(x => x.user_id), views: (storyViewsBy[st.id] || []).map(x => x.user_id), music: st.music_url || null, musicTitle: st.music_title || '', musicArtist: st.music_artist || '', filter: st.filter || 'none' }));
   const works = (s.works || []).map(w => ({ id: w.id, userId: w.user_id, title: w.title, collection: w.collection || 'Без коллекции', category: w.category || '', desc: w.description || '', image: w.image_url, likes: w.likes || 0, at: Date.parse(w.created_at) || now }));
   const products = (s.products || []).map(p => ({ id: p.id, userId: p.user_id, title: p.title, desc: p.description || '', price: p.price, category: p.category || '', image: p.image_url, secret: !!p.secret, at: Date.parse(p.created_at) || now }));
@@ -492,7 +492,7 @@ const Backend = {
     const tables = ['profiles', 'follows', 'posts', 'post_likes', 'comments', 'saved_posts', 'stories', 'works', 'products', 'services', 'orders', 'order_events', 'reviews', 'conversations', 'conversation_members', 'messages', 'conversation_reads', 'notifications', 'stories', 'story_likes', 'story_views', 'wishes', 'pools', 'pool_members', 'barter_items', 'barter_offers', 'auctions', 'auction_bids', 'passports', 'whispers', 'gift_wishes', 'gift_pledges', 'theme_votes'];
     try {
       let ch = this.client.channel('bloom-sync');
-      tables.forEach(t => { ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => this.scheduleReload()); });
+      tables.forEach(t => { ch = ch.on('postgres_changes', { event: t === 'notifications' ? 'INSERT' : '*', schema: 'public', table: t }, () => this.scheduleReload()); });
       this.channel = ch.subscribe();
     } catch (e) { /* realtime недоступен — останутся ручные обновления после действий */ }
     this.subscribeTyping();
@@ -851,7 +851,7 @@ async function dbPublish(kind, data) {
       try { const seen = {}; const re = /@([a-zA-Z0-9_]{3,20})/g; let mm; while ((mm = re.exec(String(data.text || '')))) { const h = mm[1].toLowerCase(); if (seen[h]) continue; seen[h] = 1; const u = (state.users || []).find(x => String(x.handle || '').toLowerCase() === h); if (u && u.id !== me.id) Backend.notify(u.id, 'system', 'упомянул вас в публикации.', 'profile/' + me.id).catch(() => { }); } } catch (e) { /* ignore */ }
     } else if (kind === 'story') {
       const url = await uploadImage(data.image, 'stories');
-      const res = await c.from('stories').insert({ user_id: me.id, image_url: url, caption: data.caption || '', music_url: data.musicUrl || null, music_title: data.musicTitle || null, music_artist: data.musicArtist || null, filter: data.filter || 'none' });
+      const res = await c.from('stories').insert({ user_id: me.id, image_url: url, caption: data.caption || '', music_url: data.musicUrl || null, music_title: data.musicTitle || null, music_artist: data.musicArtist || null, filter: data.filter || 'none', expires_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString() });
       if (res.error) throw new Error(translateDbError(res.error));
     } else if (kind === 'product') {
       const url = await uploadImage(data.image, 'products');
@@ -1065,11 +1065,14 @@ async function dbMarkNotifRead(id) {
 }
 async function dbMarkAllNotifsRead() {
   const me = meUser(); if (!me) return;
-  state.notifications.forEach(n => { if (n.userId === me.id) n.read = true; });
+  const unread = state.notifications.filter(n => n.userId === me.id && !n.read);
+  unread.forEach(n => { n.read = true; });
   if (Backend.mode === 'supabase' && Backend.client) {
-    try { await Backend.client.from('notifications').update({ read: true }).eq('user_id', me.id).eq('read', false); } catch (e) { /* ignore */ }
+    let ok = false;
+    try { const res = await Backend.client.from('notifications').update({ read: true }).eq('user_id', me.id).eq('read', false); if (!res || !res.error) ok = true; } catch (e) { /* ignore */ }
+    if (!ok) { for (const n of unread) { try { await Backend.client.rpc('mark_notification_read', { p_id: n.id }); } catch (e) { /* ignore */ } } }
   } else save();
-  render();
+  if (typeof render === 'function') render();
 }
 
 async function dbDeleteMessage(threadId, msgId) {
