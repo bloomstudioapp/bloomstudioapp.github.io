@@ -1337,6 +1337,14 @@ const ACTIONS = {
     if (ans === null) return; const idx = parseInt(ans, 10) - 1; const target = list[idx]; if (!target) { toast('Неверный номер чата.'); return; }
     try { await dbSendMessage(target.id, { text: m.text || '', image: m.image || null }); render(); toast('Сообщение переслано.'); } catch (e) { toast('Не удалось переслать: ' + ((e && e.message) || e)); }
   },
+  'call-history'(el) {
+    const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
+    if (t.kind === 'group') { toast('История звонков доступна в личных чатах.'); return; }
+    const peer = threadPeer(t); const list = (typeof callHistoryFor === 'function') ? callHistoryFor(peer.id) : [];
+    if (!list.length) { toast('Звонков с этим пользователем пока не было.'); return; }
+    const lines = list.map(function (c, i) { const d = new Date(c.at); const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); const type = c.dir === 'out' ? 'Исходящий' : (c.status === 'missed' ? 'Пропущенный' : 'Входящий'); return (i + 1) + '. ' + type + (c.video ? ' (видео)' : '') + ' · ' + hm + (c.dur ? ' · ' + Math.floor(c.dur / 60) + ':' + String(c.dur % 60).padStart(2, '0') : ''); }).join('\n');
+    window.alert('История звонков:\n' + lines);
+  },
   'chat-search'(el) {
     const t = state.threads.find(x => x.id === el.dataset.thread); if (!t) return;
     const q = window.prompt('Поиск по сообщениям чата:'); if (q === null) return;

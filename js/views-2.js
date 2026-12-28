@@ -458,6 +458,7 @@ function chatPaneHTML(t) {
           '<button class="menu-item" type="button" data-action="chat-archive" data-thread="' + t.id + '">' + (chatPref(t.id).archived ? 'Вернуть из архива' : 'В архив') + '</button>' +
           '<button class="menu-item" type="button" data-action="chat-gallery" data-thread="' + t.id + '">Фото и видео (' + t.messages.filter(function (mm) { return mm.image || mm.video; }).length + ')</button>' +
           '<button class="menu-item" type="button" data-action="chat-search" data-thread="' + t.id + '">Поиск в чате</button>' +
+          '<button class="menu-item" type="button" data-action="call-history" data-thread="' + t.id + '">История звонков</button>' +
           '<button class="menu-item" type="button" data-action="chat-jump-unread" data-thread="' + t.id + '">К первому непрочитанному</button>' +
           '<button class="menu-item" type="button" data-action="chat-disappear" data-thread="' + t.id + '">' + (chatPref(t.id).disappear ? 'Обычные сообщения' : 'Исчезающие сообщения (24 ч)') + '</button>' +
           (isGroup ? '<button class="menu-item" type="button" data-action="group-info" data-thread="' + t.id + '">Участники (' + ((t.groupMembers || []).length) + ')</button>' +
